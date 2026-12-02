@@ -16,7 +16,12 @@ const SFX_FILES = {
   hint: './assets/audio/sfx_hint.mp3'
 };
 
-const BGM_URL = './assets/audio/bgm_piano_relax.mp3';
+const BGM_PART_URLS = [
+  './assets/audio/bgm_island_p1.mp3',
+  './assets/audio/bgm_island_p2.mp3',
+  './assets/audio/bgm_island_p3.mp3',
+  './assets/audio/bgm_island_p4.mp3'
+];
 
 class PianoAudioEngine {
   constructor() {
@@ -77,10 +82,63 @@ class PianoAudioEngine {
   preloadAll() {
     if (!this._hasBrowserAudio() || this.preloaded) return;
     this.preloaded = true;
-    this._loadBuffer('bgm', BGM_URL);
+    this._loadBgmBuffer();
     for (const [k, url] of Object.entries(SFX_FILES)) {
       this._loadBuffer(k, url);
     }
+  }
+
+  async _fetchMergedBgmBytes() {
+    if (this._mergedBgmBytes) return this._mergedBgmBytes;
+    if (this._mergedBgmPromise) return this._mergedBgmPromise;
+
+    this._mergedBgmPromise = Promise.all(
+      BGM_PART_URLS.map((url) =>
+        fetch(url).then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+          return res.arrayBuffer();
+        })
+      )
+    )
+      .then((chunks) => {
+        const total = chunks.reduce((sum, buf) => sum + buf.byteLength, 0);
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const buf of chunks) {
+          merged.set(new Uint8Array(buf), offset);
+          offset += buf.byteLength;
+        }
+        this._mergedBgmBytes = merged;
+        return merged;
+      })
+      .catch(() => null);
+
+    return this._mergedBgmPromise;
+  }
+
+  async _loadBgmBuffer() {
+    if (this.buffers.has('bgm')) return this.buffers.get('bgm');
+    if (this.loading.has('bgm')) return this.loading.get('bgm');
+    const ctx = this._ensureCtx();
+    if (!ctx) return null;
+
+    const p = this._fetchMergedBgmBytes()
+      .then((merged) => {
+        if (!merged) return null;
+        return ctx.decodeAudioData(merged.buffer.slice(0));
+      })
+      .then((decoded) => {
+        if (!decoded) return null;
+        this.buffers.set('bgm', decoded);
+        if (this.bgmWanted && !this.bgmPlaying) {
+          this._startBgmBuffer(decoded);
+        }
+        return decoded;
+      })
+      .catch(() => null);
+
+    this.loading.set('bgm', p);
+    return p;
   }
 
   async _loadBuffer(key, url) {
@@ -126,10 +184,12 @@ class PianoAudioEngine {
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = buffer.duration;
       src.connect(this.bgmGain);
       const now = this.ctx.currentTime;
       this.bgmGain.gain.setValueAtTime(0.001, now);
-      this.bgmGain.gain.linearRampToValueAtTime(0.62, now + 0.35);
+      this.bgmGain.gain.linearRampToValueAtTime(0.58, now + 0.40);
       src.start(0);
       this.bgmSource = src;
       this.bgmPlaying = true;
@@ -143,14 +203,29 @@ class PianoAudioEngine {
     const ctx = this._ensureCtx();
     if (ctx && this.buffers.has('bgm') && !this.bgmPlaying && !this.muted && !this.paused && this.ytAudioEnabled) {
       this._startBgmBuffer(this.buffers.get('bgm'));
-    } else if (!ctx && typeof Audio !== 'undefined' && !this._fallbackBgm) {
+    } else if (!ctx && typeof Audio !== 'undefined' && !this._fallbackBgm && !this._fallbackLoading) {
+      this._fallbackLoading = true;
+      this._fetchMergedBgmBytes()
+        .then((merged) => {
+          this._fallbackLoading = false;
+          if (!merged || !this.bgmWanted || this._fallbackBgm) return;
+          const blobUrl = URL.createObjectURL(new Blob([merged], { type: 'audio/mpeg' }));
+          const a = new Audio(blobUrl);
+          a.loop = true;
+          a.volume = 0.54;
+          a.muted = this.muted || this.paused || !this.ytAudioEnabled;
+          a.play().catch(() => {});
+          this._fallbackBgm = a;
+          this._fallbackBgmUrl = blobUrl;
+          this.bgmPlaying = true;
+        })
+        .catch(() => {
+          this._fallbackLoading = false;
+        });
+    } else if (this._fallbackBgm && !this.bgmPlaying) {
       try {
-        const a = new Audio(BGM_URL);
-        a.loop = true;
-        a.volume = 0.55;
-        a.muted = this.muted || this.paused || !this.ytAudioEnabled;
-        a.play().catch(() => {});
-        this._fallbackBgm = a;
+        this._fallbackBgm.muted = this.muted || this.paused || !this.ytAudioEnabled;
+        this._fallbackBgm.play().catch(() => {});
         this.bgmPlaying = true;
       } catch (e) {}
     }

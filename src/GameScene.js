@@ -7739,6 +7739,177 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Compute and cache the set of grid tiles ("r,c") traversed by the player,
+   * boulders, and Aqua Orbs along the optimal BFS solution for a given stage.
+   */
+  computeOptimalSolutionTiles(stageIdx, grid) {
+    if (!this._solutionTileCache) this._solutionTileCache = {};
+    if (this._solutionTileCache[stageIdx]) return this._solutionTileCache[stageIdx];
+
+    const touched = new Set();
+    if (!grid || grid.length === 0) return touched;
+    const rows = grid.length;
+    const cols = grid[0].length;
+    let startPr = 0;
+    let startPc = 0;
+    const startBoulders = [];
+    const startOrbs = [];
+    const startFires = [];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = grid[r][c];
+        if (ch === 'P') {
+          startPr = r;
+          startPc = c;
+        } else if (ch === 'S') {
+          startBoulders.push(`${r},${c}`);
+        } else if (ch === 'B') {
+          startOrbs.push(`${r},${c}`);
+        } else if (ch === 'F') {
+          startFires.push(`${r},${c}`);
+        }
+      }
+    }
+    startBoulders.sort();
+    startOrbs.sort();
+    startFires.sort();
+    touched.add(`${startPr},${startPc}`);
+    if (startFires.length === 0) {
+      this._solutionTileCache[stageIdx] = touched;
+      return touched;
+    }
+
+    const dirs = [
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
+    ];
+    const isWall = (r, c) =>
+      r < 0 || r >= rows || c < 0 || c >= cols || grid[r][c] === '~' || grid[r][c] === '#';
+    const makeKey = (r, c, bArr, oArr, xArr, fArr) =>
+      `${r},${c}|${bArr.join(';')}|${oArr.join(';')}|${xArr.join(';')}|${fArr.join(';')}`;
+
+    const visited = new Set([makeKey(startPr, startPc, startBoulders, startOrbs, [], startFires)]);
+    const queue = [{ pr: startPr, pc: startPc, boulders: startBoulders, orbs: startOrbs, filled: [], fires: startFires, moves: [] }];
+    let head = 0;
+    let solMoves = null;
+
+    while (head < queue.length && visited.size < 60000) {
+      const st = queue[head++];
+      const bSet = new Set(st.boulders);
+      const oSet = new Set(st.orbs);
+      const xSet = new Set(st.filled);
+      const fSet = new Set(st.fires);
+
+      for (const d of dirs) {
+        const nr = st.pr + d.dr;
+        const nc = st.pc + d.dc;
+        if (isWall(nr, nc)) continue;
+        const nKey = `${nr},${nc}`;
+        if (grid[nr][nc] === 'O' && !xSet.has(nKey)) continue;
+
+        let nb = st.boulders;
+        let no = st.orbs;
+        let nx = st.filled;
+        let nf = st.fires;
+
+        if (bSet.has(nKey)) {
+          const br = nr + d.dr;
+          const bc = nc + d.dc;
+          if (isWall(br, bc)) continue;
+          const bDest = `${br},${bc}`;
+          if (bSet.has(bDest) || oSet.has(bDest)) continue;
+          if (grid[br][bc] === 'O' && !xSet.has(bDest)) {
+            nb = st.boulders.filter((k) => k !== nKey);
+            nx = [...st.filled, bDest].sort();
+          } else {
+            nb = st.boulders.map((k) => (k === nKey ? bDest : k)).sort();
+            if (fSet.has(bDest)) nf = st.fires.filter((k) => k !== bDest);
+          }
+        } else if (oSet.has(nKey)) {
+          const br = nr + d.dr;
+          const bc = nc + d.dc;
+          if (isWall(br, bc)) continue;
+          const bDest = `${br},${bc}`;
+          if (grid[br][bc] === 'O' && !xSet.has(bDest)) continue;
+          if (bSet.has(bDest) || oSet.has(bDest)) continue;
+          const blasted = st.fires.filter((fk) => {
+            const [fr, fc] = fk.split(',').map(Number);
+            return Math.abs(fr - br) <= 1 && Math.abs(fc - bc) <= 1;
+          });
+          if (blasted.length > 0) {
+            const bk = new Set(blasted);
+            no = st.orbs.filter((k) => k !== nKey);
+            nf = st.fires.filter((k) => !bk.has(k));
+          } else {
+            no = st.orbs.map((k) => (k === nKey ? bDest : k)).sort();
+          }
+        } else if (fSet.has(nKey)) {
+          continue;
+        }
+
+        const key = makeKey(nr, nc, nb, no, nx, nf);
+        if (!visited.has(key)) {
+          visited.add(key);
+          const nm = [...st.moves, d];
+          if (nf.length === 0) {
+            solMoves = nm;
+            break;
+          }
+          queue.push({ pr: nr, pc: nc, boulders: nb, orbs: no, filled: nx, fires: nf, moves: nm });
+        }
+      }
+      if (solMoves) break;
+    }
+
+    if (solMoves) {
+      let pr = startPr;
+      let pc = startPc;
+      const bSet = new Set(startBoulders);
+      const oSet = new Set(startOrbs);
+      const fSet = new Set(startFires);
+      const xSet = new Set();
+      for (const d of solMoves) {
+        const nr = pr + d.dr;
+        const nc = pc + d.dc;
+        const nk = `${nr},${nc}`;
+        touched.add(nk);
+        if (bSet.has(nk)) {
+          const br = nr + d.dr;
+          const bc = nc + d.dc;
+          const bk = `${br},${bc}`;
+          touched.add(bk);
+          bSet.delete(nk);
+          if (grid[br][bc] === 'O' && !xSet.has(bk)) xSet.add(bk);
+          else {
+            bSet.add(bk);
+            fSet.delete(bk);
+          }
+        } else if (oSet.has(nk)) {
+          const br = nr + d.dr;
+          const bc = nc + d.dc;
+          const bk = `${br},${bc}`;
+          touched.add(bk);
+          oSet.delete(nk);
+          const blasted = [...fSet].filter((fk) => {
+            const [fr, fc] = fk.split(',').map(Number);
+            return Math.abs(fr - br) <= 1 && Math.abs(fc - bc) <= 1;
+          });
+          if (blasted.length > 0) blasted.forEach((fk) => fSet.delete(fk));
+          else oSet.add(bk);
+        }
+        pr = nr;
+        pc = nc;
+      }
+    }
+
+    this._solutionTileCache[stageIdx] = touched;
+    return touched;
+  }
+
   spawnRoamingAnimals(stageIdx, grid) {
     if (typeof document === 'undefined' || stageIdx < 10 || !this.boardContainer || this.boardContainer.destroyed) return;
 
@@ -7855,16 +8026,30 @@ export class GameScene extends Phaser.Scene {
       return ch !== 'P' && ch !== 'S' && ch !== 'B';
     };
 
-    let candidates = collectRuns((r, c) => grid[r][c] === '.');
-    if (candidates.length === 0) {
-      candidates = collectRuns((r, c) => {
-        const ch = grid[r][c];
-        return ch !== '~' && ch !== '#' && ch !== 'F' && ch !== 'O';
+    const criticalTiles = this.computeOptimalSolutionTiles(stageIdx, grid);
+
+    // Prefer open '.' runs that have ZERO overlap with the optimal solution path
+    let candidates = collectRuns((r, c) => grid[r][c] === '.' && !criticalTiles.has(`${r},${c}`));
+    candidates.sort((a, b) => b.length - a.length);
+
+    if (candidates.length < targetCount) {
+      const fallback = collectRuns((r, c) => grid[r][c] === '.');
+      if (fallback.length === 0) {
+        fallback.push(
+          ...collectRuns((r, c) => {
+            const ch = grid[r][c];
+            return ch !== '~' && ch !== '#' && ch !== 'F' && ch !== 'O';
+          })
+        );
+      }
+      fallback.sort((a, b) => {
+        const ovA = a.filter((pt) => criticalTiles.has(`${pt.r},${pt.c}`)).length;
+        const ovB = b.filter((pt) => criticalTiles.has(`${pt.r},${pt.c}`)).length;
+        return ovA !== ovB ? ovA - ovB : b.length - a.length;
       });
+      candidates = [...candidates, ...fallback];
     }
 
-    // Prioritize longer routes away from player's initial spawn tile
-    candidates.sort((a, b) => b.length - a.length);
     const usedTiles = new Set();
     const aSize = Math.round(this.isoTileW * 0.44);
     const baseScale = aSize / 96;
@@ -7926,99 +8111,229 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  stepRoamingAnimals() {
-    if (this.levelWon || this.mechanicModal || !this.boardContainer || this.boardContainer.destroyed) return;
-    if (!this.roamingAnimals || this.roamingAnimals.length === 0) return;
-
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const isOccupiedForAnimal = (rr, cc, selfAnimal) => {
-      const key = `${rr},${cc}`;
-      if (rr === this.playerR && cc === this.playerC) return true;
-      if (this.gridMatrix && this.gridMatrix[rr] && this.gridMatrix[rr][cc] === 'O') return true;
-      if (this.boulders && this.boulders.has(key)) return true;
-      if (this.aquaOrbs && this.aquaOrbs.has(key)) return true;
-      if (this.fires && this.fires.has(key)) return true;
-      for (const other of this.roamingAnimals) {
-        if (other !== selfAnimal && other.r === rr && other.c === cc) return true;
-      }
+  isTileFreeForAnimal(r, c, selfAnimal, forbiddenKeys = null, allowPlayerTile = false) {
+    if (!this.gridMatrix || r < 0 || r >= this.gridMatrix.length || c < 0 || c >= this.gridMatrix[0].length) {
       return false;
-    };
-
-    for (const a of this.roamingAnimals) {
-      if (now < a.nextStepAt || !a.sprite || a.sprite.destroyed || a.path.length < 2) continue;
-      a.nextStepAt = now + a.stepMs;
-
-      let nextIdx = a.pathIdx + a.dir;
-      if (nextIdx < 0 || nextIdx >= a.path.length) {
-        a.dir *= -1;
-        nextIdx = a.pathIdx + a.dir;
+    }
+    const ch = this.gridMatrix[r][c];
+    if (ch === '~' || ch === '#' || ch === 'O') return false;
+    const key = `${r},${c}`;
+    if (forbiddenKeys && forbiddenKeys.has(key)) return false;
+    if (!allowPlayerTile && r === this.playerR && c === this.playerC) return false;
+    if (this.boulders && this.boulders.has(key)) return false;
+    if (this.aquaOrbs && this.aquaOrbs.has(key)) return false;
+    if (this.fires && this.fires.has(key)) return false;
+    if (this.roamingAnimals) {
+      for (const other of this.roamingAnimals) {
+        if (other !== selfAnimal && other.r === r && other.c === c) return false;
       }
-      let dest = a.path[nextIdx];
-      if (!dest || isOccupiedForAnimal(dest.r, dest.c, a)) {
-        a.dir *= -1;
-        const altIdx = a.pathIdx + a.dir;
-        if (altIdx < 0 || altIdx >= a.path.length) continue;
-        dest = a.path[altIdx];
-        if (!dest || isOccupiedForAnimal(dest.r, dest.c, a)) continue;
-        nextIdx = altIdx;
-      }
+    }
+    return true;
+  }
 
-      const prevX = a.sprite.x;
-      a.pathIdx = nextIdx;
-      a.r = dest.r;
-      a.c = dest.c;
-      const dPos = this.gridToIso(dest.r, dest.c);
-      a.sprite.setDepth(this.getIsoDepth(dest.r, dest.c, 4));
-      const baseS = a.baseScale || ((this.isoTileW * 0.44) / 96);
-      const faceDir = dPos.x < prevX - 2 ? -1 : 1;
-      a.faceDir = faceDir;
+  moveAnimalToTile(animal, destR, destC, opts = {}) {
+    if (!animal) return;
+    const fast = Boolean(opts.fast);
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    animal.r = destR;
+    animal.c = destC;
+    animal.nextStepAt = now + (animal.stepMs || 1400);
+    if (animal.path && animal.path.length > 0) {
+      const onPathIdx = animal.path.findIndex((pt) => pt.r === destR && pt.c === destC);
+      if (onPathIdx >= 0) animal.pathIdx = onPathIdx;
+    }
 
-      const destY = dPos.y + this.isoTileH * 0.06;
-      a.restY = destY;
-      this.tweens.killTweensOf(a.sprite);
-      if (a.shadow && !a.shadow.destroyed) {
-        this.tweens.killTweensOf(a.shadow);
-        a.shadow.setDepth(this.getIsoDepth(dest.r, dest.c, 3));
-        const sx = a.shadowBaseScaleX || 1;
-        const sy = a.shadowBaseScaleY || 1;
-        this.tweens.add({
-          targets: a.shadow,
-          x: dPos.x + 2,
-          y: destY + (a.shadowOffsetY || 0),
-          scaleX: sx * 0.78,
-          scaleY: sy * 0.78,
-          alpha: 0.58,
-          duration: 185,
-          onComplete: () => {
-            if (a.shadow && !a.shadow.destroyed) {
-              this.tweens.add({
-                targets: a.shadow,
-                scaleX: sx,
-                scaleY: sy,
-                alpha: 0.94,
-                duration: 135
-              });
-            }
-          }
-        });
-      }
-      a.sprite.setScale(baseS * 0.92 * faceDir, baseS * 1.12);
+    if (!animal.sprite || animal.sprite.destroyed || !this.boardContainer || this.boardContainer.destroyed) return;
+    const prevX = animal.sprite.x;
+    const dPos = this.gridToIso(destR, destC);
+    const baseS = animal.baseScale || ((this.isoTileW * 0.44) / 96);
+    const faceDir = Math.abs(dPos.x - prevX) > 2 ? (dPos.x < prevX ? -1 : 1) : (animal.faceDir || 1);
+    animal.faceDir = faceDir;
+
+    const destY = dPos.y + this.isoTileH * 0.06;
+    animal.restY = destY;
+    animal.sprite.setDepth(this.getIsoDepth(destR, destC, 4));
+    this.tweens.killTweensOf(animal.sprite);
+
+    const riseMs = fast ? 110 : 185;
+    const dropMs = fast ? 85 : 135;
+
+    if (animal.shadow && !animal.shadow.destroyed) {
+      this.tweens.killTweensOf(animal.shadow);
+      animal.shadow.setDepth(this.getIsoDepth(destR, destC, 3));
+      const sx = animal.shadowBaseScaleX || 1;
+      const sy = animal.shadowBaseScaleY || 1;
       this.tweens.add({
-        targets: a.sprite,
-        x: dPos.x,
-        y: destY - 12,
-        duration: 185,
+        targets: animal.shadow,
+        x: dPos.x + 2,
+        y: destY + (animal.shadowOffsetY || 0),
+        scaleX: sx * 0.78,
+        scaleY: sy * 0.78,
+        alpha: 0.58,
+        duration: riseMs,
         onComplete: () => {
-          if (a.sprite && !a.sprite.destroyed) {
+          if (animal.shadow && !animal.shadow.destroyed) {
             this.tweens.add({
-              targets: a.sprite,
-              y: destY,
-              duration: 135,
-              onComplete: () => this.startAnimalIdleTween(a)
+              targets: animal.shadow,
+              scaleX: sx,
+              scaleY: sy,
+              alpha: 0.94,
+              duration: dropMs
             });
           }
         }
       });
+    }
+
+    animal.sprite.setScale(baseS * 0.92 * faceDir, baseS * 1.12);
+    this.tweens.add({
+      targets: animal.sprite,
+      x: dPos.x,
+      y: destY - (fast ? 16 : 12),
+      duration: riseMs,
+      onComplete: () => {
+        if (animal.sprite && !animal.sprite.destroyed) {
+          this.tweens.add({
+            targets: animal.sprite,
+            y: destY,
+            duration: dropMs,
+            onComplete: () => this.startAnimalIdleTween(animal)
+          });
+        }
+      }
+    });
+  }
+
+  /**
+   * Politely hop a roaming animal off blocked tiles so player movement, pushes, and hints
+   * can NEVER be softlocked by a companion standing in a corridor or bottleneck.
+   */
+  nudgeAnimalAside(animal, forbiddenKeys, fallbackTile = null) {
+    if (!animal || !this.gridMatrix || this.gridMatrix.length === 0) return false;
+    const rows = this.gridMatrix.length;
+    const cols = this.gridMatrix[0].length;
+    const dirs = [
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
+    ];
+    const isPassableStep = (r, c) => {
+      if (r < 0 || r >= rows || c < 0 || c >= cols) return false;
+      const ch = this.gridMatrix[r][c];
+      if (ch === '~' || ch === '#' || ch === 'O') return false;
+      const key = `${r},${c}`;
+      if (this.boulders && this.boulders.has(key)) return false;
+      if (this.aquaOrbs && this.aquaOrbs.has(key)) return false;
+      if (this.fires && this.fires.has(key)) return false;
+      return true;
+    };
+
+    const startKey = `${animal.r},${animal.c}`;
+    const visited = new Set([startKey]);
+    const queue = [{ r: animal.r, c: animal.c, dist: 0 }];
+    const candidates = [];
+    let head = 0;
+
+    while (head < queue.length) {
+      const cur = queue[head++];
+      for (const d of dirs) {
+        const nr = cur.r + d.dr;
+        const nc = cur.c + d.dc;
+        const nKey = `${nr},${nc}`;
+        if (visited.has(nKey) || !isPassableStep(nr, nc)) continue;
+        visited.add(nKey);
+        const nextDist = cur.dist + 1;
+        if (this.isTileFreeForAnimal(nr, nc, animal, forbiddenKeys, false)) {
+          const onHomePath = animal.path ? animal.path.some((pt) => pt.r === nr && pt.c === nc) : false;
+          candidates.push({ r: nr, c: nc, dist: nextDist, onHomePath });
+        }
+        queue.push({ r: nr, c: nc, dist: nextDist });
+      }
+    }
+
+    if (candidates.length > 0) {
+      candidates.sort((a, b) => {
+        if (a.dist !== b.dist) return a.dist - b.dist;
+        return (b.onHomePath ? 1 : 0) - (a.onHomePath ? 1 : 0);
+      });
+      this.moveAnimalToTile(animal, candidates[0].r, candidates[0].c, { fast: true });
+      return true;
+    }
+
+    // Dead-end corridor fallback: gracefully swap with the tile the player is vacating
+    if (
+      fallbackTile &&
+      this.isTileFreeForAnimal(fallbackTile.r, fallbackTile.c, animal, forbiddenKeys, true)
+    ) {
+      this.moveAnimalToTile(animal, fallbackTile.r, fallbackTile.c, { fast: true });
+      return true;
+    }
+    return false;
+  }
+
+  stepRoamingAnimals() {
+    if (this.isMoving || this.levelWon || this.mechanicModal || !this.boardContainer || this.boardContainer.destroyed) return;
+    if (!this.roamingAnimals || this.roamingAnimals.length === 0) return;
+
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const orthoDirs = [
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
+    ];
+
+    for (const a of this.roamingAnimals) {
+      if (now < a.nextStepAt || !a.sprite || a.sprite.destroyed) continue;
+      a.nextStepAt = now + a.stepMs;
+
+      let dest = null;
+      const curPathPt = a.path && a.path[a.pathIdx];
+      const onPathNow = Boolean(curPathPt && curPathPt.r === a.r && curPathPt.c === a.c);
+
+      if (a.path && a.path.length >= 2 && onPathNow) {
+        let nextIdx = a.pathIdx + a.dir;
+        if (nextIdx < 0 || nextIdx >= a.path.length) {
+          a.dir *= -1;
+          nextIdx = a.pathIdx + a.dir;
+        }
+        const primary = a.path[nextIdx];
+        if (primary && this.isTileFreeForAnimal(primary.r, primary.c, a)) {
+          dest = primary;
+        } else {
+          a.dir *= -1;
+          const altIdx = a.pathIdx + a.dir;
+          const secondary = altIdx >= 0 && altIdx < a.path.length ? a.path[altIdx] : null;
+          if (secondary && this.isTileFreeForAnimal(secondary.r, secondary.c, a)) {
+            dest = secondary;
+          }
+        }
+      }
+
+      // If nudged off-path or temporarily pinned on a 1D endpoint, step toward path or any open neighbor
+      if (!dest) {
+        const freeNeighbors = [];
+        for (const d of orthoDirs) {
+          const nr = a.r + d.dr;
+          const nc = a.c + d.dc;
+          if (this.isTileFreeForAnimal(nr, nc, a)) {
+            let pathDist = 0;
+            if (a.path && a.path.length > 0) {
+              pathDist = Math.min(...a.path.map((pt) => Math.abs(pt.r - nr) + Math.abs(pt.c - nc)));
+            }
+            freeNeighbors.push({ r: nr, c: nc, pathDist });
+          }
+        }
+        if (freeNeighbors.length > 0) {
+          freeNeighbors.sort((p, q) => p.pathDist - q.pathDist);
+          dest = freeNeighbors[0];
+        }
+      }
+
+      if (dest) {
+        this.moveAnimalToTile(a, dest.r, dest.c, { fast: false });
+      }
     }
   }
 
@@ -8125,7 +8440,7 @@ export class GameScene extends Phaser.Scene {
     const key = `${r},${c}`;
     const animal = this.getAnimalAt(r, c);
     if (animal) {
-      this.showPowerToast(`🐾 ${animal.label}: Wanders gently—wait a beat or go around!`, 0x4d7c0f);
+      this.showPowerToast(`🐾 ${animal.label}: Friendly companion—hops aside when you walk by!`, 0x4d7c0f);
     } else if (this.aquaOrbs && this.aquaOrbs.has(key)) {
       this.showPowerToast('💧 AQUA ORB: Push next to fires for a 3×3 splash!', 0x0284c7);
     } else if (this.gridMatrix && this.gridMatrix[r] && this.gridMatrix[r][c] === 'O') {
@@ -8868,14 +9183,10 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
-    // 1B. Check if a patrolling island spirit critter is occupying the target tile
+    // 1B. If a gentle patrolling companion sits on the target tile, nudge it aside politely
     const blockAnimal = this.getAnimalAt ? this.getAnimalAt(targetR, targetC) : null;
-    if (blockAnimal) {
-      pianoAudio.playBump();
-      this.jiggleBlockedAnimal(blockAnimal);
-      this.triggerBumpJuice(this.playerSprite, dc, dr);
-      this.showPowerToast(`🐾 ${blockAnimal.label} is passing! Wait a beat or steer around!`, 0x4d7c0f);
-      return;
+    if (blockAnimal && this.nudgeAnimalAside) {
+      this.nudgeAnimalAside(blockAnimal, new Set([targetKey]), { r: this.playerR, c: this.playerC });
     }
 
     // 2. Check if target tile has a granite boulder ('S')
@@ -8899,13 +9210,8 @@ export class GameScene extends Phaser.Scene {
       const fillingPit = isOpenPit(beyondR, beyondC);
       if (!fillingPit) {
         const pushAnimal = this.getAnimalAt ? this.getAnimalAt(beyondR, beyondC) : null;
-        if (pushAnimal) {
-          pianoAudio.playBump();
-          this.jiggleBlockedAnimal(pushAnimal);
-          this.triggerBumpJuice(boulderSprite, dc, dr);
-          this.triggerBumpJuice(this.playerSprite, dc, dr);
-          this.showPowerToast(`🐾 Careful! Wait for ${pushAnimal.label} to pass!`, 0x4d7c0f);
-          return;
+        if (pushAnimal && this.nudgeAnimalAside) {
+          this.nudgeAnimalAside(pushAnimal, new Set([targetKey, beyondKey]), { r: this.playerR, c: this.playerC });
         }
       }
 
@@ -9059,13 +9365,8 @@ export class GameScene extends Phaser.Scene {
       }
 
       const pushAnimal = this.getAnimalAt ? this.getAnimalAt(beyondR, beyondC) : null;
-      if (pushAnimal) {
-        pianoAudio.playBump();
-        this.jiggleBlockedAnimal(pushAnimal);
-        this.triggerBumpJuice(orbObj.sprite, dc, dr);
-        this.triggerBumpJuice(this.playerSprite, dc, dr);
-        this.showPowerToast(`🐾 Careful! Wait for ${pushAnimal.label} to pass!`, 0x4d7c0f);
-        return;
+      if (pushAnimal && this.nudgeAnimalAside) {
+        this.nudgeAnimalAside(pushAnimal, new Set([targetKey, beyondKey]), { r: this.playerR, c: this.playerC });
       }
 
       const blastedFires = [];
@@ -9654,6 +9955,17 @@ export class GameScene extends Phaser.Scene {
 
     if (this.moveCountBannerText) {
       this.moveCountBannerText.setText(`Moves: ${this.moveCount}`);
+    }
+    if (this.roamingAnimals && this.roamingAnimals.length > 0 && this.nudgeAnimalAside) {
+      const restoredOccupied = new Set([`${this.playerR},${this.playerC}`]);
+      if (this.boulders) this.boulders.forEach((_, k) => restoredOccupied.add(k));
+      if (this.aquaOrbs) this.aquaOrbs.forEach((_, k) => restoredOccupied.add(k));
+      if (this.fires) this.fires.forEach((_, k) => restoredOccupied.add(k));
+      for (const a of this.roamingAnimals) {
+        if (restoredOccupied.has(`${a.r},${a.c}`)) {
+          this.nudgeAnimalAside(a, restoredOccupied, null);
+        }
+      }
     }
     this.updateActFingerTutorial();
   }
