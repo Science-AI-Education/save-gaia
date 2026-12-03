@@ -169,18 +169,39 @@ class PianoAudioEngine {
   unlock() {
     const ctx = this._ensureCtx();
     if (!ctx) return;
-    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-      ctx.resume?.().catch?.(() => {});
-    }
     this.preloadAll();
-    if (this.bgmWanted && !this.bgmPlaying && this.buffers.has('bgm')) {
-      this._startBgmBuffer(this.buffers.get('bgm'));
+    const tryStartAfterResume = () => {
+      if (
+        ctx.state === 'running' &&
+        this.bgmWanted &&
+        !this.bgmPlaying &&
+        !this.muted &&
+        !this.paused &&
+        this.ytAudioEnabled &&
+        this.buffers.has('bgm')
+      ) {
+        this._launchWebAudioBgm(this.buffers.get('bgm'));
+      }
+    };
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      const p = ctx.resume?.();
+      if (p && typeof p.then === 'function') {
+        p.then(tryStartAfterResume).catch(() => {});
+      }
+    } else {
+      tryStartAfterResume();
     }
   }
 
-  _startBgmBuffer(buffer) {
-    if (!buffer || !this.ctx || !this.bgmGain || this.bgmPlaying) return;
+  _launchWebAudioBgm(buffer) {
+    if (!buffer || !this.ctx || !this.bgmGain || this.bgmPlaying || this.muted || this.paused || !this.ytAudioEnabled) return;
     try {
+      if (this._fallbackBgm) {
+        try {
+          this._fallbackBgm.pause();
+        } catch (e) {}
+        this._fallbackBgm = null;
+      }
       const src = this.ctx.createBufferSource();
       src.buffer = buffer;
       src.loop = true;
@@ -196,6 +217,81 @@ class PianoAudioEngine {
     } catch (e) {}
   }
 
+  _tryHtmlAudioAutoplay() {
+    if (
+      typeof Audio === 'undefined' ||
+      this.bgmPlaying ||
+      !this.bgmWanted ||
+      this.muted ||
+      this.paused ||
+      !this.ytAudioEnabled ||
+      this._fallbackLoading
+    ) {
+      return;
+    }
+    this._fallbackLoading = true;
+    this._fetchMergedBgmBytes()
+      .then((merged) => {
+        this._fallbackLoading = false;
+        if (!merged || !this.bgmWanted || this.bgmPlaying || this.muted || this.paused || !this.ytAudioEnabled) return;
+        if (this.ctx && this.ctx.state === 'running' && this.buffers.has('bgm')) {
+          this._launchWebAudioBgm(this.buffers.get('bgm'));
+          return;
+        }
+        const blobUrl = this._fallbackBgmUrl || URL.createObjectURL(new Blob([merged], { type: 'audio/mpeg' }));
+        this._fallbackBgmUrl = blobUrl;
+        const a = new Audio(blobUrl);
+        a.loop = true;
+        a.autoplay = true;
+        a.volume = 0.54;
+        a.muted = this.muted || this.paused || !this.ytAudioEnabled;
+        const playPromise = a.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              if (!this.bgmWanted || this.bgmPlaying || this.muted || this.paused || !this.ytAudioEnabled) {
+                try {
+                  a.pause();
+                } catch (e) {}
+                return;
+              }
+              this._fallbackBgm = a;
+              this.bgmPlaying = true;
+            })
+            .catch(() => {
+              try {
+                a.pause();
+              } catch (e) {}
+            });
+        }
+      })
+      .catch(() => {
+        this._fallbackLoading = false;
+      });
+  }
+
+  _startBgmBuffer(buffer) {
+    if (!buffer || !this.ctx || !this.bgmGain || this.bgmPlaying || this.muted || this.paused || !this.ytAudioEnabled) return;
+    if (this.ctx.state === 'running') {
+      this._launchWebAudioBgm(buffer);
+      return;
+    }
+    const afterResumeAttempt = () => {
+      if (!this.bgmWanted || this.bgmPlaying || this.muted || this.paused || !this.ytAudioEnabled) return;
+      if (this.ctx.state === 'running') {
+        this._launchWebAudioBgm(buffer);
+      } else {
+        this._tryHtmlAudioAutoplay();
+      }
+    };
+    const p = this.ctx.resume?.();
+    if (p && typeof p.then === 'function') {
+      p.then(afterResumeAttempt).catch(() => this._tryHtmlAudioAutoplay());
+    } else {
+      this._tryHtmlAudioAutoplay();
+    }
+  }
+
   startBGM() {
     if (!this._hasBrowserAudio()) return;
     this.bgmWanted = true;
@@ -203,31 +299,8 @@ class PianoAudioEngine {
     const ctx = this._ensureCtx();
     if (ctx && this.buffers.has('bgm') && !this.bgmPlaying && !this.muted && !this.paused && this.ytAudioEnabled) {
       this._startBgmBuffer(this.buffers.get('bgm'));
-    } else if (!ctx && typeof Audio !== 'undefined' && !this._fallbackBgm && !this._fallbackLoading) {
-      this._fallbackLoading = true;
-      this._fetchMergedBgmBytes()
-        .then((merged) => {
-          this._fallbackLoading = false;
-          if (!merged || !this.bgmWanted || this._fallbackBgm) return;
-          const blobUrl = URL.createObjectURL(new Blob([merged], { type: 'audio/mpeg' }));
-          const a = new Audio(blobUrl);
-          a.loop = true;
-          a.volume = 0.54;
-          a.muted = this.muted || this.paused || !this.ytAudioEnabled;
-          a.play().catch(() => {});
-          this._fallbackBgm = a;
-          this._fallbackBgmUrl = blobUrl;
-          this.bgmPlaying = true;
-        })
-        .catch(() => {
-          this._fallbackLoading = false;
-        });
-    } else if (this._fallbackBgm && !this.bgmPlaying) {
-      try {
-        this._fallbackBgm.muted = this.muted || this.paused || !this.ytAudioEnabled;
-        this._fallbackBgm.play().catch(() => {});
-        this.bgmPlaying = true;
-      } catch (e) {}
+    } else if (!ctx) {
+      this._tryHtmlAudioAutoplay();
     }
   }
 
@@ -321,10 +394,10 @@ class PianoAudioEngine {
     } catch (e) {}
   }
 
-  playStep() { this._playSfx('step', 0.65, 0.06); }
-  playPush() { this._playSfx('push', 0.82, 0.05); }
-  playSmother() { this._playSfx('smother', 0.90, 0.03); }
-  playAquaBlast() { this._playSfx('aquablast', 0.96, 0.02); }
+  playStep() { this._playSfx('step', 0.56, 0.025); }
+  playPush() { this._playSfx('push', 0.80, 0.02); }
+  playSmother() { this._playSfx('smother', 0.88, 0.0); }
+  playAquaBlast() { this._playSfx('aquablast', 0.92, 0.0); }
   playVictory() { this._playSfx('victory', 0.78, 0.0); }
   playClick() { this._playSfx('click', 0.46, 0.015); }
   playUndo() { this._playSfx('undo', 0.72, 0.02); }
@@ -335,4 +408,16 @@ class PianoAudioEngine {
 export const pianoAudio = new PianoAudioEngine();
 if (typeof window !== 'undefined') {
   window.__pianoAudio = pianoAudio;
+  pianoAudio.preloadAll();
+  const retryAutoplay = () => {
+    if (pianoAudio.bgmWanted && !pianoAudio.bgmPlaying && !pianoAudio.muted && !pianoAudio.paused && pianoAudio.ytAudioEnabled) {
+      pianoAudio.startBGM();
+    }
+  };
+  window.addEventListener?.('focus', retryAutoplay);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) retryAutoplay();
+    });
+  }
 }
