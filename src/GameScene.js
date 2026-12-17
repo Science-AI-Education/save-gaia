@@ -600,6 +600,9 @@ function createStandalonePhaserShim() {
     initEngine(canvas) {
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
+      if (canvas && canvas.style) {
+        canvas.style.touchAction = 'none';
+      }
 
       this.make = {
         graphics: () => new GraphicsObject(this)
@@ -657,6 +660,7 @@ function createStandalonePhaserShim() {
           x: ((e.clientX - rect.left) / rect.width) * canvas.width,
           y: ((e.clientY - rect.top) / rect.height) * canvas.height,
           pointerId: e.pointerId ?? 0,
+          pointerType: e.pointerType || 'mouse',
           buttons: e.buttons ?? 0,
           button: e.button ?? 0,
           time: performance.now()
@@ -698,6 +702,11 @@ function createStandalonePhaserShim() {
       };
 
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+      canvas.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+      canvas.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length >= 2) e.preventDefault();
+      }, { passive: false });
 
       canvas.addEventListener('pointerdown', (e) => {
         const pt = getCanvasCoords(e);
@@ -979,8 +988,10 @@ export class GameScene extends Phaser.Scene {
   applyBoardCameraTransform() {
     const zoom = Math.max(0.62, Math.min(1.85, this.cameraZoom || 1));
     this.cameraZoom = zoom;
-    this.cameraPanX = Math.max(-320, Math.min(320, this.cameraPanX || 0));
-    this.cameraPanY = Math.max(-260, Math.min(260, this.cameraPanY || 0));
+    const maxPanX = Math.round(320 * Math.max(1, zoom));
+    const maxPanY = Math.round(260 * Math.max(1, zoom));
+    this.cameraPanX = Math.max(-maxPanX, Math.min(maxPanX, this.cameraPanX || 0));
+    this.cameraPanY = Math.max(-maxPanY, Math.min(maxPanY, this.cameraPanY || 0));
     const tx = this.boardStartX + this.cameraPanX;
     const ty = this.boardStartY + this.cameraPanY;
     if (this.lagoonContainer) this.lagoonContainer.setPosition(tx, ty).setScale(zoom);
@@ -8452,13 +8463,13 @@ export class GameScene extends Phaser.Scene {
     const key = `${r},${c}`;
     const animal = this.getAnimalAt(r, c);
     if (animal) {
-      this.showPowerToast(`🐾 ${animal.label}: Friendly companion—hops aside when you walk by!`, 0x4d7c0f);
+      this.showPowerToast('🐾 Friendly companion will hop aside when you walk by', 0x4d7c0f);
     } else if (this.aquaOrbs && this.aquaOrbs.has(key)) {
-      this.showPowerToast('💧 AQUA ORB: Push next to fires for a 3×3 splash!', 0x0284c7);
+      this.showPowerToast('💧 AQUA ORB — Push next to fires for a 3×3 splash!', 0x0284c7);
     } else if (this.gridMatrix && this.gridMatrix[r] && this.gridMatrix[r][c] === 'O') {
-      this.showPowerToast('🕳️ PIT HOLE: Push a boulder in to fill & cross!', 0x0f766e);
+      this.showPowerToast('🕳️ PIT HOLE — Push a stone in to fill & cross!', 0x0f766e);
     } else if (this.gridMatrix && this.gridMatrix[r] && this.gridMatrix[r][c] === 'X') {
-      this.showPowerToast('🪨 FILLED PIT: Safe stone crossing—walk right over!', 0x0d9488);
+      this.showPowerToast('🪨 FILLED PIT — Safe stone crossing, walk across!', 0x0d9488);
     }
   }
 
@@ -8597,32 +8608,333 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  resolveToastThemePalette(bgHexOrTheme = 0x0284c7) {
+    const palettes = {
+      meadow: {
+        stops: ['#14532d', '#1f7a3e', '#2e9e51', '#155e31'],
+        waveA: 'rgba(187, 247, 208, 0.14)',
+        waveB: 'rgba(74, 222, 128, 0.12)',
+        glow: 'rgba(236, 253, 245, 0.22)',
+        spark: 'rgba(254, 249, 195, 0.19)',
+        rimA: '#fef08a',
+        rimB: '#bbf7d0',
+        rimC: '#facc15',
+        fallbackHex: 0x1f7a3e,
+        textColor: '#ffffff'
+      },
+      aqua: {
+        stops: ['#075985', '#0284c7', '#0ea5e9', '#0e7490'],
+        waveA: 'rgba(186, 230, 253, 0.16)',
+        waveB: 'rgba(103, 232, 249, 0.14)',
+        glow: 'rgba(224, 242, 254, 0.25)',
+        spark: 'rgba(255, 255, 255, 0.22)',
+        rimA: '#fef3c7',
+        rimB: '#bae6fd',
+        rimC: '#fde047',
+        fallbackHex: 0x0284c7,
+        textColor: '#ffffff'
+      },
+      teal: {
+        stops: ['#115e59', '#0f766e', '#14b8a6', '#134e4a'],
+        waveA: 'rgba(153, 246, 228, 0.15)',
+        waveB: 'rgba(94, 234, 212, 0.12)',
+        glow: 'rgba(204, 251, 241, 0.22)',
+        spark: 'rgba(254, 240, 138, 0.20)',
+        rimA: '#fef08a',
+        rimB: '#99f6e4',
+        rimC: '#fde047',
+        fallbackHex: 0x0f766e,
+        textColor: '#ffffff'
+      },
+      crimson: {
+        stops: ['#7f1d1d', '#b91c1c', '#dc2626', '#991b1b'],
+        waveA: 'rgba(254, 202, 202, 0.15)',
+        waveB: 'rgba(251, 146, 60, 0.13)',
+        glow: 'rgba(254, 226, 226, 0.20)',
+        spark: 'rgba(253, 230, 138, 0.22)',
+        rimA: '#fde68a',
+        rimB: '#fecaca',
+        rimC: '#f59e0b',
+        fallbackHex: 0xb91c1c,
+        textColor: '#ffffff'
+      },
+      slate: {
+        stops: ['#1e293b', '#334155', '#475569', '#1e293b'],
+        waveA: 'rgba(203, 213, 225, 0.14)',
+        waveB: 'rgba(148, 163, 184, 0.13)',
+        glow: 'rgba(241, 245, 249, 0.18)',
+        spark: 'rgba(254, 240, 138, 0.20)',
+        rimA: '#fef08a',
+        rimB: '#e2e8f0',
+        rimC: '#facc15',
+        fallbackHex: 0x334155,
+        textColor: '#ffffff'
+      }
+    };
+    if (typeof bgHexOrTheme === 'string' && palettes[bgHexOrTheme]) {
+      return palettes[bgHexOrTheme];
+    }
+    if (bgHexOrTheme === 0x4d7c0f || bgHexOrTheme === 0x15803d) return palettes.meadow;
+    if (bgHexOrTheme === 0x0f766e || bgHexOrTheme === 0x0d9488) return palettes.teal;
+    if (bgHexOrTheme === 0xb71c1c || bgHexOrTheme === 0xdc2626) return palettes.crimson;
+    if (bgHexOrTheme === 0x475569 || bgHexOrTheme === 0x334155) return palettes.slate;
+    return palettes.aqua;
+  }
+
+  createStyledToastPill(msg, bgHexOrTheme = 0x0284c7, opts = {}) {
+    const pal = this.resolveToastThemePalette(bgHexOrTheme);
+    const x = opts.x ?? 360;
+    const y = opts.y ?? 178;
+    const depth = opts.depth ?? 114;
+    const pillH = opts.pillH ?? 56;
+    const maxPillW = opts.maxPillW ?? 628;
+    const minPillW = opts.minPillW ?? 416;
+
+    const pillContainer = this.add.container(x, y).setDepth(depth);
+
+    // Headless Node test fallback (no DOM document)
+    if (typeof document === 'undefined') {
+      const w = Math.min(maxPillW, Math.max(minPillW, String(msg).length * 10 + 76));
+      const g = this.add.graphics();
+      g.fillStyle(pal.fallbackHex, 0.97);
+      g.fillRoundedRect(-w / 2, -pillH / 2, w, pillH, pillH / 2);
+      g.lineStyle(2.5, 0xfef08a, 0.98);
+      g.strokeRoundedRect(-w / 2, -pillH / 2, w, pillH, pillH / 2);
+      const t = this.add
+        .text(0, 0, msg, { fontSize: '17px', fontStyle: 'bold', color: pal.textColor })
+        .setOrigin(0.5);
+      pillContainer.add([g, t]);
+      return pillContainer;
+    }
+
+    const dpr = 2;
+    const pad = 16;
+    const fontFamily = '"Segoe UI", system-ui, -apple-system, sans-serif';
+    const measureCanvas = this._toastMeasureCanvas || (this._toastMeasureCanvas = document.createElement('canvas'));
+    const mctx = measureCanvas.getContext('2d');
+
+    let fontSize = opts.fontSize || 17.5;
+    let measuredW = 0;
+    const maxInnerTextW = maxPillW - 88;
+    while (fontSize >= 13.5) {
+      mctx.font = `700 ${fontSize}px ${fontFamily}`;
+      measuredW = mctx.measureText(msg).width;
+      if (measuredW <= maxInnerTextW) break;
+      fontSize -= 0.5;
+    }
+    const pillW = Math.max(minPillW, Math.min(maxPillW, Math.ceil(measuredW + 92)));
+    const totalW = pillW + pad * 2;
+    const totalH = pillH + pad * 2;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = totalW * dpr;
+    canvas.height = totalH * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const rx = pad;
+    const ry = pad;
+    const rad = pillH * 0.5;
+    const cx = totalW * 0.5;
+    const cy = totalH * 0.5;
+
+    const roundPillPath = (px, py, pw, ph, pr) => {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(px, py, pw, ph, pr);
+      } else {
+        ctx.moveTo(px + pr, py);
+        ctx.lineTo(px + pw - pr, py);
+        ctx.arcTo(px + pw, py, px + pw, py + pr, pr);
+        ctx.lineTo(px + pw, py + ph - pr);
+        ctx.arcTo(px + pw, py + ph, px + pw - pr, py + ph, pr);
+        ctx.lineTo(px + pr, py + ph);
+        ctx.arcTo(px, py + ph, px, py + ph - pr, pr);
+        ctx.lineTo(px, py + pr);
+        ctx.arcTo(px, py, px + pr, py, pr);
+        ctx.closePath();
+      }
+    };
+
+    // 1. Soft elevated drop shadow inside generous padding (never clips!)
+    ctx.save();
+    ctx.shadowColor = 'rgba(5, 28, 40, 0.38)';
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 5;
+    roundPillPath(rx, ry, pillW, pillH, rad);
+    ctx.fillStyle = pal.stops[0];
+    ctx.fill();
+    ctx.restore();
+
+    // 2. Clipped layered multi-stop gradient body & low-opacity geometric/botanical wave motifs
+    ctx.save();
+    roundPillPath(rx, ry, pillW, pillH, rad);
+    ctx.clip();
+
+    const baseGrad = ctx.createLinearGradient(rx, ry, rx + pillW, ry + pillH);
+    baseGrad.addColorStop(0.0, pal.stops[0]);
+    baseGrad.addColorStop(0.35, pal.stops[1]);
+    baseGrad.addColorStop(0.72, pal.stops[2]);
+    baseGrad.addColorStop(1.0, pal.stops[3]);
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(rx, ry, pillW, pillH);
+
+    // Subtle radial centerpiece aura so center behind text glows gently
+    const midGlow = ctx.createRadialGradient(cx, cy - 4, 12, cx, cy, pillW * 0.48);
+    midGlow.addColorStop(0, pal.glow);
+    midGlow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = midGlow;
+    ctx.fillRect(rx, ry, pillW, pillH);
+
+    // Layered translucent sweeping ribbon waves (varying low opacities)
+    ctx.fillStyle = pal.waveA;
+    ctx.beginPath();
+    ctx.moveTo(rx - 10, ry + pillH * 0.62);
+    ctx.bezierCurveTo(
+      rx + pillW * 0.28,
+      ry + pillH * 0.24,
+      rx + pillW * 0.64,
+      ry + pillH * 0.92,
+      rx + pillW + 10,
+      ry + pillH * 0.44
+    );
+    ctx.lineTo(rx + pillW + 10, ry + pillH + 6);
+    ctx.lineTo(rx - 10, ry + pillH + 6);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = pal.waveB;
+    ctx.beginPath();
+    ctx.moveTo(rx - 10, ry + pillH * 0.42);
+    ctx.bezierCurveTo(
+      rx + pillW * 0.34,
+      ry + pillH * 0.86,
+      rx + pillW * 0.72,
+      ry + pillH * 0.16,
+      rx + pillW + 10,
+      ry + pillH * 0.68
+    );
+    ctx.lineTo(rx + pillW + 10, ry - 6);
+    ctx.lineTo(rx - 10, ry - 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft overlapping translucent bokeh & filigree rings along the left/right edges
+    const decoCircles = [
+      [rx + 28, cy - 6, 18, 0.12],
+      [rx + 56, cy + 12, 13, 0.09],
+      [rx + 42, cy - 16, 7, 0.15],
+      [rx + pillW - 30, cy + 6, 19, 0.12],
+      [rx + pillW - 58, cy - 11, 12, 0.09],
+      [rx + pillW - 44, cy + 16, 6.5, 0.15]
+    ];
+    for (const [bx, by, br, ba] of decoCircles) {
+      ctx.save();
+      ctx.globalAlpha = ba;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Fine diagonal specular glints & tiny 4-point sparkles on outer flanks
+    const stars = [
+      [rx + 20, cy + 9, 4.5],
+      [rx + pillW - 22, cy - 8, 4.5]
+    ];
+    ctx.fillStyle = pal.spark;
+    for (const [sx, sy, sr] of stars) {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sr);
+      ctx.quadraticCurveTo(sx + sr * 0.25, sy - sr * 0.25, sx + sr, sy);
+      ctx.quadraticCurveTo(sx + sr * 0.25, sy + sr * 0.25, sx, sy + sr);
+      ctx.quadraticCurveTo(sx - sr * 0.25, sy + sr * 0.25, sx - sr, sy);
+      ctx.quadraticCurveTo(sx - sr * 0.25, sy - sr * 0.25, sx, sy - sr);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Top crystal glass sheen
+    const sheenGrad = ctx.createLinearGradient(0, ry, 0, ry + pillH * 0.56);
+    sheenGrad.addColorStop(0, 'rgba(255, 255, 255, 0.30)');
+    sheenGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.08)');
+    sheenGrad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+    ctx.fillStyle = sheenGrad;
+    roundPillPath(rx + 2, ry + 1.5, pillW - 4, pillH * 0.56, rad * 0.85);
+    ctx.fill();
+
+    // Inner soft ivory hairline border (layered depth inside rim)
+    roundPillPath(rx + 4, ry + 4, pillW - 8, pillH - 8, Math.max(8, rad - 4));
+    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 3. Crisp layered champagne-gold gradient outer rim (fully inside canvas padding!)
+    const rimGrad = ctx.createLinearGradient(rx, ry, rx + pillW, ry + pillH);
+    rimGrad.addColorStop(0.0, pal.rimA);
+    rimGrad.addColorStop(0.5, pal.rimB);
+    rimGrad.addColorStop(1.0, pal.rimC);
+    roundPillPath(rx + 0.5, ry + 0.5, pillW - 1, pillH - 1, rad);
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = rimGrad;
+    ctx.stroke();
+
+    // 4. Dead-centered horizontal & vertical text with crisp readability shadow
+    ctx.save();
+    ctx.font = `700 ${fontSize}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    const metrics = ctx.measureText(msg);
+    const asc = metrics.actualBoundingBoxAscent;
+    const desc = metrics.actualBoundingBoxDescent;
+    const textY = (typeof asc === 'number' && typeof desc === 'number')
+      ? cy + (asc - desc) * 0.5
+      : cy + fontSize * 0.34;
+    ctx.shadowColor = 'rgba(4, 22, 32, 0.62)';
+    ctx.shadowBlur = 4;
+    ctx.shadowOffsetY = 1.5;
+    ctx.fillStyle = pal.textColor;
+    ctx.fillText(msg, cx, textY);
+    ctx.restore();
+
+    this._toastTexSeq = ((this._toastTexSeq || 0) + 1) % 16;
+    const texKey = `styled_toast_pill_${this._toastTexSeq}`;
+    this.textures[texKey] = canvas;
+    const img = this.add.image(0, 0, texKey).setOrigin(0.5);
+    img.setDisplaySize(totalW, totalH);
+    pillContainer.add(img);
+    pillContainer.setScale(0.94, 0.94);
+    this.tweens.add({
+      targets: pillContainer,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 145
+    });
+    return pillContainer;
+  }
+
   showPowerToast(msg, bgHex = 0x0284c7) {
     if (this._activePowerToast) {
       this._activePowerToast.destroy();
       this._activePowerToast = null;
     }
-    const toast = this.add.container(360, 178).setDepth(114);
-    const tBg = this.add.graphics();
-    tBg.fillStyle(0x0b3a48, 0.30);
-    tBg.fillRoundedRect(-295, -25, 590, 54, 27);
-    tBg.fillStyle(bgHex, 0.97);
-    tBg.fillRoundedRect(-295, -27, 590, 54, 27);
-    tBg.lineStyle(2.8, 0xfff59d, 0.98);
-    tBg.strokeRoundedRect(-295, -27, 590, 54, 27);
-    const tTxt = this.add
-      .text(0, 1, msg, {
-        fontSize: '19px',
-        fontStyle: 'bold',
-        color: '#ffffff'
-      })
-      .setOrigin(0.5);
-    toast.add([tBg, tTxt]);
+    const toast = this.createStyledToastPill(msg, bgHex, {
+      x: 360,
+      y: 178,
+      depth: 114,
+      pillH: 56
+    });
     this._activePowerToast = toast;
     this.tweens.add({
       targets: toast,
       alpha: 0,
-      delay: 2100,
+      delay: 2250,
       duration: 420,
       onComplete: () => {
         toast.destroy();
@@ -8948,6 +9260,7 @@ export class GameScene extends Phaser.Scene {
     this.lastPanX = 0;
     this.lastPanY = 0;
     this.activePointers = new Map();
+    this.activePointerType = 'mouse';
     this.pinchState = null;
 
     const getPinchMetrics = () => {
@@ -8965,18 +9278,28 @@ export class GameScene extends Phaser.Scene {
       pianoAudio.unlock();
       this.startBGM();
       const pid = pt.pointerId ?? 0;
-      this.activePointers.set(pid, { x: pt.x, y: pt.y });
+      const pType = pt.pointerType || 'mouse';
+      this.activePointers.set(pid, { x: pt.x, y: pt.y, pointerType: pType });
 
       if (this.activePointers.size === 2) {
+        const m = getPinchMetrics();
+        const startZoom = this.cameraZoom || 1;
+        const startOriginX = this.boardStartX + (this.cameraPanX || 0);
+        const startOriginY = this.boardStartY + (this.cameraPanY || 0);
         this.pinchState = {
-          ...getPinchMetrics(),
-          startZoom: this.cameraZoom || 1
+          startDist: m.dist,
+          startZoom,
+          worldMidX: (m.midX - startOriginX) / startZoom,
+          worldMidY: (m.midY - startOriginY) / startZoom
         };
+        this.lastPanX = m.midX;
+        this.lastPanY = m.midY;
         this.swipeTriggered = true;
         this.isPanning = true;
         return;
       }
 
+      this.activePointerType = pType;
       this.swipeStartX = pt.x;
       this.swipeStartY = pt.y;
       this.swipeStartTime = pt.time || performance.now();
@@ -8988,15 +9311,20 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointermove', (pt) => {
       const pid = pt.pointerId ?? 0;
-      if (this.activePointers.has(pid)) {
-        this.activePointers.set(pid, { x: pt.x, y: pt.y });
+      const prevEntry = this.activePointers.get(pid);
+      const pType = pt.pointerType || prevEntry?.pointerType || this.activePointerType || 'mouse';
+      if (prevEntry) {
+        this.activePointers.set(pid, { x: pt.x, y: pt.y, pointerType: pType });
       }
 
       if (this.activePointers.size >= 2 && this.pinchState) {
         const cur = getPinchMetrics();
-        const scaleRatio = cur.dist / this.pinchState.dist;
-        this.setBoardZoom(this.pinchState.startZoom * scaleRatio, cur.midX, cur.midY);
-        this.panBoard(cur.midX - this.lastPanX, cur.midY - this.lastPanY);
+        const scaleRatio = cur.dist / this.pinchState.startDist;
+        const newZoom = Math.max(0.62, Math.min(1.85, this.pinchState.startZoom * scaleRatio));
+        this.cameraZoom = newZoom;
+        this.cameraPanX = cur.midX - this.pinchState.worldMidX * newZoom - this.boardStartX;
+        this.cameraPanY = cur.midY - this.pinchState.worldMidY * newZoom - this.boardStartY;
+        this.applyBoardCameraTransform();
         this.lastPanX = cur.midX;
         this.lastPanY = cur.midY;
         if (Math.abs(scaleRatio - 1) > 0.08) this.advanceTutorialStep?.('pinch');
@@ -9010,7 +9338,20 @@ export class GameScene extends Phaser.Scene {
       const dy = pt.y - this.swipeStartY;
       const dist = Math.hypot(dx, dy);
 
-      // Press-and-hold (>= 85ms with >= 7px drag) or right-drag pans the board without moving the player
+      if (pType === 'touch') {
+        // Real touchscreen: any drag >= 9px (at any speed) smoothly pans without moving the character
+        if (this.isPanning || dist >= 9) {
+          this.isPanning = true;
+          this.swipeTriggered = true;
+          this.panBoard(pt.x - this.lastPanX, pt.y - this.lastPanY);
+          this.lastPanX = pt.x;
+          this.lastPanY = pt.y;
+          this.advanceTutorialStep?.('pan');
+        }
+        return;
+      }
+
+      // Desktop mouse / synthetic swipe tests: preserve hold-to-pan vs fast-swipe-to-move
       if (this.isPanning || (!this.swipeTriggered && heldMs >= 85 && dist >= 7)) {
         this.isPanning = true;
         this.swipeTriggered = true;
@@ -9034,7 +9375,21 @@ export class GameScene extends Phaser.Scene {
 
     this.input.on('pointerup', (pt) => {
       const pid = pt.pointerId ?? 0;
+      const releasedEntry = this.activePointers.get(pid);
+      const pType = pt.pointerType || releasedEntry?.pointerType || this.activePointerType || 'mouse';
       this.activePointers.delete(pid);
+
+      if (this.activePointers.size === 1) {
+        const remaining = Array.from(this.activePointers.values())[0];
+        if (this.pinchState || this.isPanning) {
+          this.pinchState = null;
+          this.isPanning = true;
+          this.swipeTriggered = true;
+          this.lastPanX = remaining.x;
+          this.lastPanY = remaining.y;
+          return;
+        }
+      }
       if (this.activePointers.size < 2) {
         this.pinchState = null;
       }
@@ -9046,7 +9401,10 @@ export class GameScene extends Phaser.Scene {
         const dy = pt.y - this.swipeStartY;
         const dist = Math.hypot(dx, dy);
 
-        if (dist >= 28 && heldMs < 120) {
+        const maxTapDist = pType === 'touch' ? 16 : 14;
+        const maxTapHoldMs = pType === 'touch' ? 260 : 350;
+
+        if (pType !== 'touch' && dist >= 28 && heldMs < 120) {
           this.swipeTriggered = true;
           if (Math.abs(dx) > Math.abs(dy)) {
             this.tryMove(dx > 0 ? 1 : -1, 0);
@@ -9054,8 +9412,8 @@ export class GameScene extends Phaser.Scene {
             this.tryMove(0, dy > 0 ? 1 : -1);
           }
           this.advanceTutorialStep?.('move');
-        } else if (dist <= 14 && heldMs < 350 && !this.mechanicModal && this.cellSize && this.gridMatrix && this.gridMatrix.length > 0) {
-          // Single Tap / Click on an isometric diamond tile to step toward it (long press stays still)
+        } else if (dist <= maxTapDist && heldMs < maxTapHoldMs && !this.mechanicModal && this.cellSize && this.gridMatrix && this.gridMatrix.length > 0) {
+          // Quick tap & release on an isometric diamond tile steps toward it; press-and-hold stays still
           const { r: tapRow, c: tapCol } = this.screenToGrid(pt.x, pt.y);
           const rows = this.gridMatrix.length;
           const cols = this.gridMatrix[0].length;
@@ -9191,7 +9549,7 @@ export class GameScene extends Phaser.Scene {
     if (isOpenPit(targetR, targetC)) {
       pianoAudio.playBump();
       this.triggerBumpJuice(this.playerSprite, dc, dr);
-      this.showPowerToast('🕳️ DEEP PIT! Push a granite boulder in to fill & cross!', 0x0f766e);
+      this.showPowerToast('🕳️ DEEP PIT — Push a stone in to fill & cross!', 0x0f766e);
       return;
     }
 
@@ -9322,7 +9680,7 @@ export class GameScene extends Phaser.Scene {
             onComplete: () => splashRing.destroy()
           });
         }
-        this.showPowerToast('🪨 PIT FILLED! Walk or push Aqua Orbs right across!', 0x0d9488);
+        this.showPowerToast('🪨 PIT FILLED — Walk or push Aqua Orbs across!', 0x0d9488);
       } else {
         this.tweens.add({
           targets: boulderSprite,
@@ -10139,20 +10497,12 @@ export class GameScene extends Phaser.Scene {
 
     if ((this.hintCharges ?? 3) <= 0) {
       soundFX.playBump();
-      const toast = this.add.container(360, 146).setDepth(115);
-      const tBg = this.add.graphics();
-      tBg.fillStyle(0xb71c1c, 0.96);
-      tBg.fillRoundedRect(-260, -22, 520, 44, 22);
-      tBg.lineStyle(2.5, 0xffd54f, 0.98);
-      tBg.strokeRoundedRect(-260, -22, 520, 44, 22);
-      const tTxt = this.add
-        .text(0, 0, '⚠️ NO HINTS LEFT (0/3)! TAP ↻ RESET TO TRY AGAIN.', {
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#ffffff'
-        })
-        .setOrigin(0.5);
-      toast.add([tBg, tTxt]);
+      const toast = this.createStyledToastPill('⚠️ NO HINTS LEFT (0/3) — TAP ↻ RESET TO RETRY!', 0xb71c1c, {
+        x: 360,
+        y: 146,
+        depth: 115,
+        pillH: 48
+      });
       this._activeHintBanner = toast;
       this.tweens.add({
         targets: toast,
@@ -10172,22 +10522,14 @@ export class GameScene extends Phaser.Scene {
       pianoAudio.playHint();
       const msg =
         move === 'limit'
-          ? '💡 TRY PUSHING A BOULDER OR AQUA ORB TOWARD THE FIRE!'
-          : '⚠️ STUCK! TAP ↩ UNDO OR ↻ RESET TO TRY AGAIN!';
-      const toast = this.add.container(360, 146).setDepth(115);
-      const tBg = this.add.graphics();
-      tBg.fillStyle(move === 'limit' ? 0x1565c0 : 0xb71c1c, 0.96);
-      tBg.fillRoundedRect(-252, -22, 504, 44, 22);
-      tBg.lineStyle(2.5, 0xffd54f, 0.98);
-      tBg.strokeRoundedRect(-252, -22, 504, 44, 22);
-      const tTxt = this.add
-        .text(0, 0, msg, {
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#ffffff'
-        })
-        .setOrigin(0.5);
-      toast.add([tBg, tTxt]);
+          ? '💡 TRY PUSHING A STONE OR AQUA ORB TOWARD THE FIRE!'
+          : '⚠️ STUCK — TAP ↩ UNDO OR ↻ RESET TO TRY AGAIN!';
+      const toast = this.createStyledToastPill(msg, move === 'limit' ? 0x1565c0 : 0xb71c1c, {
+        x: 360,
+        y: 146,
+        depth: 115,
+        pillH: 48
+      });
       this._activeHintBanner = toast;
       this.tweens.add({
         targets: toast,
@@ -10213,27 +10555,21 @@ export class GameScene extends Phaser.Scene {
     const tPos = this.gridToIso(tr, tc);
 
     const hintMsgMap = {
-      pit: '💡 HINT: PUSH THE BOULDER INTO THE PIT HOLE TO CROSS!',
-      orb: '💡 HINT: PUSH THIS AQUA ORB BESIDE FIRES FOR A 3×3 SPLASH!',
-      push: '💡 HINT: TAP THE GLOWING TILE TO PUSH THE STONE!',
-      walk: '💡 HINT: TAP DEAD-CENTER WHERE THE HAND POINTS!'
+      pit: '💡 HINT — Push the boulder into the Pit Hole to cross!',
+      orb: '💡 HINT — Push the Aqua Orb beside fires to splash!',
+      push: '💡 HINT — Tap the glowing tile to push the stone!',
+      walk: '💡 HINT — Tap where the pointing finger shows!'
     };
-    const banner = this.add.container(360, 146).setDepth(115);
-    const bBg = this.add.graphics();
-    bBg.fillStyle(0x0b3a48, 0.30);
-    bBg.fillRoundedRect(-292, -23, 584, 48, 24);
-    bBg.fillStyle(0x0f766e, 0.97);
-    bBg.fillRoundedRect(-292, -25, 584, 48, 24);
-    bBg.lineStyle(2.5, 0xfde047, 0.98);
-    bBg.strokeRoundedRect(-292, -25, 584, 48, 24);
-    const bTxt = this.add
-      .text(0, 0, hintMsgMap[move.actionType] || hintMsgMap.walk, {
-        fontSize: '16px',
-        fontStyle: 'bold',
-        color: '#fefce8'
-      })
-      .setOrigin(0.5);
-    banner.add([bBg, bTxt]);
+    const banner = this.createStyledToastPill(
+      hintMsgMap[move.actionType] || hintMsgMap.walk,
+      move.actionType === 'orb' ? 0x0284c7 : 0x0f766e,
+      {
+        x: 360,
+        y: 146,
+        depth: 115,
+        pillH: 50
+      }
+    );
     this._activeHintBanner = banner;
 
     const hTxt = move.actionType === 'pit'

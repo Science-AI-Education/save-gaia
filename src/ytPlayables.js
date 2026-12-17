@@ -163,11 +163,14 @@ class YTPlayablesBridge {
   }
 
   async loadProgress() {
-    const forceReset =
-      typeof window !== 'undefined' &&
-      window.location &&
-      window.location.search &&
-      new URLSearchParams(window.location.search).get('reset') === '1';
+    const host = (typeof window !== 'undefined' && window.location && window.location.hostname) || '';
+    const isLocalTestHost = (host === 'localhost' || host === '127.0.0.1') && !this.isPlayablesEnv();
+    const params =
+      typeof window !== 'undefined' && window.location && window.location.search
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const forceReset = Boolean(params && params.get('reset') === '1');
+    const forceLocked = Boolean(params && params.get('locked') === '1');
 
     let localData = null;
     try {
@@ -200,6 +203,17 @@ class YTPlayablesBridge {
     // Crucially mark cloud data loaded ONLY AFTER loadData() finishes resolving
     this._cloudLoaded = true;
     this._cachedProgress = this.mergeProgress(localData, cloudData);
+
+    // Localhost-only QA unlock (keeps GitHub Pages & YouTube Playables 100% locked!)
+    if (isLocalTestHost && !forceLocked) {
+      const devUnlocked = this.createEmptyProgress();
+      for (let s = 1; s <= 30; s++) {
+        devUnlocked.stages[String(s)] = { stars: 3, bestMoves: 1 };
+      }
+      this.recomputeTotals(devUnlocked);
+      this._cachedProgress = this.mergeProgress(devUnlocked, this._cachedProgress);
+    }
+
     return this._cachedProgress;
   }
 
