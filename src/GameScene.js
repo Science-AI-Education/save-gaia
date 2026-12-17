@@ -3667,6 +3667,13 @@ export class GameScene extends Phaser.Scene {
       }
     };
     cuteHandImg.src = './assets/tutorial_hand_v11.png';
+
+    const floralStageImg = new Image();
+    floralStageImg.onload = () => {
+      this._stagePickerFloralImg = floralStageImg;
+      this.ensureStagePickerTextures(true);
+    };
+    floralStageImg.src = './assets/stage_picker_floral_v12.jpg';
   }
 
   // =========================================================================
@@ -4461,10 +4468,12 @@ export class GameScene extends Phaser.Scene {
     return Math.max(highest, Math.min(this.currentLevelIndex || 0, highest));
   }
 
-  ensureStagePickerTextures() {
-    if (typeof document === 'undefined' || this.textures['stage_picker_card']) return;
+  ensureStagePickerTextures(forceCardRebuild = false) {
+    if (typeof document === 'undefined') return;
+    if (this.textures['stage_picker_card'] && !forceCardRebuild) return;
 
     const paintShadedPill = (key, w, h, radius, stops, borderCol, innerCol, sheenAlpha = 0.42, bubbleCol = '255,255,255') => {
+      if (this.textures[key] && forceCardRebuild) return;
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
@@ -4556,25 +4565,48 @@ export class GameScene extends Phaser.Scene {
       ctx.roundRect(rx, ry, rw, rh, 28);
       ctx.clip();
 
-      // Warm multi-stop creamy ivory gradient backdrop
+      // Warm sunlit layered beach-sand & pearl-shell gradient backdrop
       const bg = ctx.createLinearGradient(0, ry, W, ry + rh);
-      bg.addColorStop(0.0, '#fffdf7');
-      bg.addColorStop(0.42, '#fbf4e2');
-      bg.addColorStop(1.0, '#f2e4c6');
+      bg.addColorStop(0.0, '#fffcf2');
+      bg.addColorStop(0.35, '#f9edd3');
+      bg.addColorStop(0.72, '#f2deb7');
+      bg.addColorStop(1.0, '#e8cda0');
       ctx.fillStyle = bg;
       ctx.fillRect(rx, ry, rw, rh);
 
-      // Soft overlapping translucent tonal circles (lagoon aqua, warm gold, pearl white)
+      // Cover-fit 3D sculpted tropical floral diorama artwork when loaded
+      if (this._stagePickerFloralImg && this._stagePickerFloralImg.width > 0) {
+        const img = this._stagePickerFloralImg;
+        const scale = Math.max(rw / img.width, rh / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        const dx = rx + (rw - dw) * 0.5;
+        const dy = ry + (rh - dh) * 0.5;
+        ctx.save();
+        ctx.globalAlpha = 0.94;
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+
+        // Soft warm sunlit ivory reading veil across middle so buttons & dark-navy labels pop crisply while outer 3D flowers shine
+        const veil = ctx.createRadialGradient(W * 0.5, H * 0.52, 60, W * 0.5, H * 0.52, W * 0.56);
+        veil.addColorStop(0.0, 'rgba(255, 251, 240, 0.58)');
+        veil.addColorStop(0.62, 'rgba(252, 242, 218, 0.40)');
+        veil.addColorStop(1.0, 'rgba(246, 226, 188, 0.08)');
+        ctx.fillStyle = veil;
+        ctx.fillRect(rx, ry, rw, rh);
+      }
+
+      // Multi-layered varying-opacity beach sand ripples, seafoam swells & translucent glow pools (never flat!)
       for (const [cx, cy, cr, col] of [
-        [95, 86, 130, 'rgba(136, 218, 212, 0.14)'],
-        [168, 130, 88, 'rgba(255, 224, 150, 0.13)'],
-        [565, 108, 138, 'rgba(148, 224, 218, 0.13)'],
-        [512, 165, 90, 'rgba(255, 255, 255, 0.24)'],
-        [108, 495, 145, 'rgba(154, 226, 214, 0.14)'],
-        [182, 535, 92, 'rgba(255, 226, 162, 0.12)'],
-        [548, 488, 136, 'rgba(142, 216, 216, 0.14)'],
-        [488, 528, 86, 'rgba(255, 255, 255, 0.22)'],
-        [W / 2, H / 2, 210, 'rgba(255, 252, 240, 0.22)']
+        [92, 92, 155, 'rgba(136, 218, 212, 0.14)'],
+        [184, 146, 108, 'rgba(255, 214, 142, 0.16)'],
+        [568, 102, 152, 'rgba(148, 224, 218, 0.14)'],
+        [496, 178, 96, 'rgba(255, 255, 255, 0.22)'],
+        [114, 496, 156, 'rgba(245, 198, 148, 0.15)'],
+        [192, 526, 104, 'rgba(134, 214, 206, 0.13)'],
+        [548, 494, 150, 'rgba(255, 216, 148, 0.16)'],
+        [478, 526, 94, 'rgba(255, 255, 255, 0.20)'],
+        [W / 2, H / 2, 240, 'rgba(255, 252, 242, 0.20)']
       ]) {
         const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, cr);
         rg.addColorStop(0, col);
@@ -4585,53 +4617,126 @@ export class GameScene extends Phaser.Scene {
         ctx.fill();
       }
 
-      // Gentle overlapping contour wave ribbons
-      for (const [yBase, amp, col] of [
-        [72, 18, 'rgba(128, 203, 196, 0.13)'],
-        [88, -14, 'rgba(232, 201, 132, 0.12)'],
-        [H - 76, 16, 'rgba(128, 203, 196, 0.13)'],
-        [H - 58, -12, 'rgba(232, 201, 132, 0.12)']
+      // Translucent overlapping beach sand-dune & coastal surf curves at varied opacities
+      for (const [yBase, amp, lw, col] of [
+        [58, 22, 18, 'rgba(232, 194, 128, 0.10)'],
+        [136, -18, 12, 'rgba(128, 206, 198, 0.09)'],
+        [296, 20, 24, 'rgba(255, 255, 255, 0.14)'],
+        [430, -22, 16, 'rgba(226, 182, 122, 0.09)'],
+        [H - 72, 18, 14, 'rgba(128, 203, 196, 0.12)'],
+        [H - 48, -14, 8, 'rgba(244, 184, 154, 0.11)']
       ]) {
         ctx.strokeStyle = col;
-        ctx.lineWidth = 3.0;
+        ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.moveTo(rx, yBase);
-        ctx.bezierCurveTo(W * 0.33, yBase + amp, W * 0.67, yBase - amp, W - rx, yBase);
+        ctx.moveTo(rx - 10, yBase);
+        ctx.bezierCurveTo(W * 0.32, yBase + amp, W * 0.68, yBase - amp, W - rx + 10, yBase);
         ctx.stroke();
       }
 
-      // Subtle corner botanical leaf & blossom accents inside all 4 corners
-      const drawCornerSprig = (ox, oy, sx, sy) => {
+      // Soft translucent layered botanical blossom & seashell watermarks across the warm sand field
+      const drawWatermarkBloom = (bx, by, rad, petals, fillCol, alpha) => {
         ctx.save();
-        ctx.translate(ox, oy);
-        ctx.scale(sx, sy);
-        ctx.fillStyle = 'rgba(102, 187, 154, 0.16)';
-        for (const [lx, ly, lr, rot] of [[24, 16, 14, 0.35], [14, 28, 12, 1.1], [38, 12, 10, 0.1]]) {
+        ctx.translate(bx, by);
+        ctx.globalAlpha = alpha;
+        for (let k = 0; k < petals; k++) {
           ctx.save();
-          ctx.translate(lx, ly);
-          ctx.rotate(rot);
+          ctx.rotate((k * Math.PI * 2) / petals);
+          const pg = ctx.createRadialGradient(0, -rad * 0.45, 1, 0, -rad * 0.45, rad * 0.55);
+          pg.addColorStop(0, '#ffffff');
+          pg.addColorStop(1, fillCol);
+          ctx.fillStyle = pg;
           ctx.beginPath();
-          ctx.ellipse(0, 0, lr, lr * 0.48, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, -rad * 0.45, rad * 0.34, rad * 0.52, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
-        ctx.fillStyle = 'rgba(244, 143, 177, 0.18)';
-        for (let k = 0; k < 5; k++) {
-          const a = (k * Math.PI * 2) / 5;
-          ctx.beginPath();
-          ctx.arc(20 + Math.cos(a) * 6, 20 + Math.sin(a) * 6, 4.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.fillStyle = 'rgba(255, 224, 130, 0.28)';
+        ctx.fillStyle = 'rgba(245, 190, 82, 0.55)';
         ctx.beginPath();
-        ctx.arc(20, 20, 3.2, 0, Math.PI * 2);
+        ctx.arc(0, 0, rad * 0.22, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       };
-      drawCornerSprig(rx + 8, ry + 8, 1, 1);
-      drawCornerSprig(rx + rw - 8, ry + 8, -1, 1);
-      drawCornerSprig(rx + 8, ry + rh - 8, 1, -1);
-      drawCornerSprig(rx + rw - 8, ry + rh - 8, -1, -1);
+      drawWatermarkBloom(152, 232, 34, 5, 'rgba(232, 168, 124, 0.8)', 0.11);
+      drawWatermarkBloom(512, 248, 38, 6, 'rgba(130, 206, 198, 0.8)', 0.10);
+      drawWatermarkBloom(328, 376, 44, 5, 'rgba(236, 186, 118, 0.8)', 0.09);
+      drawWatermarkBloom(164, 422, 30, 5, 'rgba(242, 158, 146, 0.8)', 0.11);
+      drawWatermarkBloom(498, 418, 32, 5, 'rgba(136, 206, 186, 0.8)', 0.10);
+
+      // Volumetrically shaded 3D tropical corner flowers (fallback / extra corner depth over sand edges)
+      if (!this._stagePickerFloralImg || this._stagePickerFloralImg.width <= 0) {
+        const draw3DCornerFlower = (ox, oy, sx, sy, petalTint) => {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.scale(sx, sy);
+          // 3D leaves with midrib highlight and ambient contact shadow
+          for (const [lx, ly, lw, lh, rot] of [
+            [30, 22, 18, 9, 0.42],
+            [18, 36, 16, 8, 1.12],
+            [46, 14, 14, 7, 0.12]
+          ]) {
+            ctx.save();
+            ctx.translate(lx, ly);
+            ctx.rotate(rot);
+            ctx.fillStyle = 'rgba(14, 62, 44, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(2, 3, lw, lh, 0, 0, Math.PI * 2);
+            ctx.fill();
+            const lg = ctx.createLinearGradient(-lw, -lh, lw, lh);
+            lg.addColorStop(0, '#81e6a2');
+            lg.addColorStop(0.55, '#34a867');
+            lg.addColorStop(1, '#19643d');
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, lw, lh, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 232, 0.45)';
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(-lw * 0.7, 0);
+            ctx.lineTo(lw * 0.7, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+          // 5 sculpted 3D overlapping Plumeria/Hibiscus petals
+          for (let k = 0; k < 5; k++) {
+            const ang = (k * Math.PI * 2) / 5 - 0.35;
+            ctx.save();
+            ctx.translate(25, 24);
+            ctx.rotate(ang);
+            ctx.fillStyle = 'rgba(84, 52, 24, 0.20)';
+            ctx.beginPath();
+            ctx.ellipse(1.5, -6.5, 6.2, 9.2, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            const pg = ctx.createRadialGradient(-2, -10, 1, 0, -7, 10);
+            pg.addColorStop(0.0, '#ffffff');
+            pg.addColorStop(0.55, petalTint);
+            pg.addColorStop(1.0, '#e39b6d');
+            ctx.fillStyle = pg;
+            ctx.beginPath();
+            ctx.ellipse(0, -8, 6.0, 9.0, 0.15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.lineWidth = 0.7;
+            ctx.stroke();
+            ctx.restore();
+          }
+          // 3D golden sunlit center dome
+          const cg = ctx.createRadialGradient(23.5, 22.5, 0.8, 25, 24, 5.4);
+          cg.addColorStop(0, '#fffde7');
+          cg.addColorStop(0.55, '#ffd54f');
+          cg.addColorStop(1, '#d97706');
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(25, 24, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        draw3DCornerFlower(rx + 6, ry + 6, 1.12, 1.12, '#ffe0b2');
+        draw3DCornerFlower(rx + rw - 6, ry + 6, -1.12, 1.12, '#ffcdd2');
+        draw3DCornerFlower(rx + 6, ry + rh - 6, 1.12, -1.12, '#ffcdd2');
+        draw3DCornerFlower(rx + rw - 6, ry + rh - 6, -1.12, -1.12, '#ffe0b2');
+      }
 
       // Soft translucent ivory-aqua header ribbon behind heading
       const hdrG = ctx.createLinearGradient(W / 2 - 220, 22, W / 2 + 220, 66);
@@ -4880,9 +4985,20 @@ export class GameScene extends Phaser.Scene {
       const parts = lvl.name.split(':');
       const shortName = (parts[1] || lvl.name).trim();
       const labelStr = `${idx + 1}. ${shortName}`;
-      const labelFontSize = labelStr.length >= 25 ? '13.5px' : labelStr.length >= 20 ? '14.5px' : '15.5px';
+      let labelPx = 15;
+      if (typeof document !== 'undefined') {
+        const mctx =
+          this._stageLabelMeasureCtx ||
+          (this._stageLabelMeasureCtx = document.createElement('canvas').getContext('2d'));
+        while (labelPx > 11.5) {
+          mctx.font = `bold ${labelPx}px "Segoe UI", system-ui, -apple-system, sans-serif`;
+          if (mctx.measureText(labelStr).width <= 156) break;
+          labelPx -= 0.5;
+        }
+      }
+      const labelFontSize = `${labelPx}px`;
       const label = this.add
-        .text(-9, -1, labelStr, {
+        .text(-14, -1, labelStr, {
           fontSize: labelFontSize,
           fontStyle: 'bold',
           color: isActive ? '#ffffff' : isUnlocked ? '#12374a' : '#6c818e'

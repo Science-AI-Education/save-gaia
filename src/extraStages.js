@@ -77,7 +77,7 @@ export const EXTRA_STAGES = [
   {
     id: 6,
     biomeId: 'sakura_onsen',
-    name: 'Level 6: Emerald Causeway',
+    name: 'Level 6: Emerald Cay',
     subtitle: 'Navigate a narrow volcanic causeway stretching across the spring!',
     hint: 'Push both boulders cleanly southward along the narrow volcanic causeway!',
     grid: [
@@ -181,7 +181,7 @@ export const EXTRA_STAGES = [
   {
     id: 11,
     biomeId: 'sakura_onsen',
-    name: 'Level 11: Sakura Hot Spring',
+    name: 'Level 11: Sakura Spring',
     subtitle: 'New Mechanic: Push the glowing Aqua Orb between twin fires for a 3x3 splash!',
     hint: 'Walk above the glowing blue Aqua Orb and push it south between the two fires across the water!',
     grid: [
@@ -198,7 +198,7 @@ export const EXTRA_STAGES = [
   {
     id: 12,
     biomeId: 'sunset_atoll',
-    name: 'Level 12: Sunset Lighthouse',
+    name: 'Level 12: Sunset Beacon',
     subtitle: 'Guide granite stones along golden sunset reefs and lighthouse coves!',
     hint: 'Clear the western channel first so you can loop behind the eastern boulder!',
     grid: [
@@ -217,7 +217,7 @@ export const EXTRA_STAGES = [
   {
     id: 13,
     biomeId: 'starlight_reef',
-    name: 'Level 13: Starlight Lagoon',
+    name: 'Level 13: Starlight Cove',
     subtitle: 'Use the starlight Aqua Orb to quench twin reef blazes across the pool!',
     hint: 'Push the granite boulder east into the northern fire, then push the glowing Aqua Orb south between both bottom fires!',
     grid: [
@@ -235,7 +235,7 @@ export const EXTRA_STAGES = [
   {
     id: 14,
     biomeId: 'autumn_maple',
-    name: 'Level 14: Autumn Waterwheel',
+    name: 'Level 14: Autumn Mill',
     subtitle: 'Shield crimson maple terraces and the wooden waterwheel from sparks!',
     hint: 'Keep the center stone from pinning the southern walkway!',
     grid: [
@@ -254,7 +254,7 @@ export const EXTRA_STAGES = [
   {
     id: 15,
     biomeId: 'lavender_isle',
-    name: 'Level 15: Lavender Windmill',
+    name: 'Level 15: Lavender Isle',
     subtitle: 'Slide an Aqua Orb into the central pocket to splash twin fires!',
     hint: 'Steer the glowing Aqua Orb down and east into the central meadow between twin fires, then push the stone!',
     grid: [
@@ -272,7 +272,7 @@ export const EXTRA_STAGES = [
   {
     id: 16,
     biomeId: 'jungle_ruins',
-    name: 'Level 16: Jade Cenote Ruins',
+    name: 'Level 16: Jade Cenote',
     subtitle: 'Guard ancient temple steps and deep emerald cenote waters!',
     hint: 'Leave a return path around the central cenote gap before pushing south!',
     grid: [
@@ -291,7 +291,7 @@ export const EXTRA_STAGES = [
   {
     id: 17,
     biomeId: 'aurora_fjord',
-    name: 'Level 17: Aurora Ice Arch',
+    name: 'Level 17: Aurora Arch',
     subtitle: 'Push the Aqua Orb onto the narrow glacial pier to quench twin icy blazes!',
     hint: 'Smother the western flame with your stone, then guide the glowing Aqua Orb between the twin eastern fires!',
     grid: [
@@ -309,7 +309,7 @@ export const EXTRA_STAGES = [
   {
     id: 18,
     biomeId: 'desert_oasis',
-    name: 'Level 18: Red Canyon Oasis',
+    name: 'Level 18: Canyon Oasis',
     subtitle: 'Save date palms and desert springs nestled inside red sandstone cliffs!',
     hint: 'Use the southern canyon shelf to swing behind the middle boulders!',
     grid: [
@@ -328,7 +328,7 @@ export const EXTRA_STAGES = [
   {
     id: 19,
     biomeId: 'bamboo_cloud',
-    name: 'Level 19: Bamboo Cloud Bridge',
+    name: 'Level 19: Bamboo Bridge',
     subtitle: 'Combine mountain stones and a glowing Aqua Orb across twin sky bridges!',
     hint: 'Push boulders into the western and southern fires, and slide the Aqua Orb beside the eastern flames!',
     grid: [
@@ -347,7 +347,7 @@ export const EXTRA_STAGES = [
   {
     id: 20,
     biomeId: 'bamboo_cloud',
-    name: 'Level 20: Grand Cloud Sanctuary',
+    name: 'Level 20: Cloud Haven',
     subtitle: 'Master both boulders and the Aqua Splash Orb high above the cloud sea!',
     hint: 'Steer the Aqua Orb cleanly between the eastern twin flames and guide both stones to the southern fires!',
     grid: [
@@ -371,7 +371,7 @@ export const EXTRA_STAGES = [
   {
     id: 21,
     biomeId: 'mangrove_sanctuary',
-    name: 'Level 21: Mangrove Tidal Walkway',
+    name: 'Level 21: Mangrove Bay',
     subtitle: 'New Mechanic: Choose the right Pit Hole (O) to fill and watch out for the decoy Aqua Orb!',
     hint: 'Ignore the western trap pit and decoy orb—push the stone east and south into the eastern Pit Hole, then push the eastern Aqua Orb south onto all three flames!',
     grid: [
@@ -390,7 +390,7 @@ export const EXTRA_STAGES = [
   {
     id: 22,
     biomeId: 'sunflower_mill',
-    name: 'Level 22: Sunflower Windmill Brook',
+    name: 'Level 22: Sunlit Brook',
     subtitle: 'Bridge the vertical brook fissure and coordinate twin Aqua Orbs across four flames!',
     hint: 'Push a western boulder into one of the brook Pit Holes, step across to the eastern meadow, and use the Aqua Orbs to drench all four fires!',
     grid: [
@@ -410,7 +410,7 @@ export const EXTRA_STAGES = [
   {
     id: 23,
     biomeId: 'amethyst_cove',
-    name: 'Level 23: Amethyst Crystal Cove',
+    name: 'Level 23: Amethyst Cove',
     subtitle: 'Cross the crystal weir with twin pits, three boulders, two Aqua Orbs, and five flames!',
     hint: 'Fill a weir Pit Hole with a western stone, cross east to align the Aqua Orbs beside the fiery clusters, and smother any remaining blaze with a boulder!',
     grid: [
@@ -430,7 +430,7 @@ export const EXTRA_STAGES = [
   {
     id: 24,
     biomeId: 'coral_atoll',
-    name: 'Level 24: Living Coral Sanctuary',
+    name: 'Level 24: Coral Haven',
     subtitle: 'Climb northward from the southern reef! Watch out for the extra decoy Aqua Orb below!',
     hint: 'Push a southern boulder north into the central reef Pit Hole, climb to the northern terrace, push the upper Aqua Orb north onto three flames, and roll the eastern stone north!',
     grid: [
@@ -451,7 +451,7 @@ export const EXTRA_STAGES = [
   {
     id: 25,
     biomeId: 'alpine_terrace',
-    name: 'Level 25: Alpine Edelweiss Ridge',
+    name: 'Level 25: Alpine Ridge',
     subtitle: 'Bridge TWO ridge pits and ignore the decoy northern orb to clear all five alpine flames!',
     hint: 'Fill the upper Pit Hole to reach the split ridge, splash the three western fires with the lower Aqua Orb, and coordinate the eastern stones and second pit to quench the rest!',
     grid: [
@@ -472,7 +472,7 @@ export const EXTRA_STAGES = [
   {
     id: 26,
     biomeId: 'mangrove_sanctuary',
-    name: 'Level 26: Egret Tidepool Shoal',
+    name: 'Level 26: Egret Shoal',
     subtitle: 'Steer around the coastal crag to pick the right pit—one Aqua Orb is a distraction!',
     hint: 'Loop around the upper rock to fill the western Pit Hole, cross south, splash the eastern fires with the right Aqua Orb, and smother the lower flame with the second stone!',
     grid: [
@@ -493,7 +493,7 @@ export const EXTRA_STAGES = [
   {
     id: 27,
     biomeId: 'sunflower_mill',
-    name: 'Level 27: Golden Pollinator Weir',
+    name: 'Level 27: Golden Weir',
     subtitle: 'Navigate three pits, a decoy orb, and twin chambers across the golden canyon!',
     hint: 'Push the upper boulder west into the western Pit Hole, splash the three western fires with the Aqua Orb, then fill the southern pit to clear the final pair of flames!',
     grid: [
@@ -516,7 +516,7 @@ export const EXTRA_STAGES = [
   {
     id: 28,
     biomeId: 'amethyst_cove',
-    name: 'Level 28: Amethyst Geode Bridge',
+    name: 'Level 28: Geode Bridge',
     subtitle: 'Cross THREE islands by filling two lagoon pits in sequence—skip the decoy orb and pit!',
     hint: 'Bridge the first channel to the middle islet, bridge the second channel to the eastern island, smother the northern flame with a stone, and splash the three southern fires with the Aqua Orb!',
     grid: [
@@ -536,7 +536,7 @@ export const EXTRA_STAGES = [
   {
     id: 29,
     biomeId: 'coral_atoll',
-    name: 'Level 29: Sea Turtle Lagoon Arch',
+    name: 'Level 29: Turtle Arch',
     subtitle: 'Route a boulder beneath the central tidepool, then chain orbs and pits across five flames!',
     hint: 'Push the upper stone south and east under the central tidepool into the eastern Pit Hole, clear the western 3-fire wall with the Aqua Orb, and conquer the southern sanctuary!',
     grid: [
@@ -558,7 +558,7 @@ export const EXTRA_STAGES = [
   {
     id: 30,
     biomeId: 'alpine_terrace',
-    name: 'Level 30: Grand Gaia Summit',
+    name: 'Level 30: Gaia Summit',
     subtitle: 'Final Summit: Master 3 pits, 4 boulders, a decoy orb, and 5 summit flames across 3 tiers!',
     hint: 'Fill the northeastern pit to reach the middle terrace, quench the middle flame while steering a boulder into the southwestern pit, then clear the final summit fires!',
     grid: [
