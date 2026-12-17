@@ -18,6 +18,9 @@
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
+      position: fixed;
+      inset: 0;
       overflow: hidden;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       touch-action: none;
@@ -72,6 +75,10 @@
       transform: translate(-50%, -50%) scale(1);
       width: min(100vw, 56.25vh);
       height: min(100vh, 177.78vw);
+      width: min(calc(100dvw - 12px), calc((100dvh - 12px) * 0.5625));
+      height: min(calc(100dvh - 12px), calc((100dvw - 12px) * 1.7778));
+      max-width: calc(100dvw - 12px);
+      max-height: calc(100dvh - 12px);
       z-index: 30;
       border-radius: 30px;
       border: 3px solid #cbece8;
@@ -80,7 +87,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: space-between;
-      padding: clamp(14px, 2.6vh, 22px) clamp(14px, 3vw, 22px);
+      padding: clamp(12px, calc(var(--ls-h, 100dvh) * 0.024), 22px) clamp(12px, 3%, 22px);
       background: #0d5e7a;
       box-shadow:
         0 26px 68px rgba(8, 52, 68, 0.46),
@@ -130,11 +137,11 @@
     }
     .ls-music-btn {
       position: absolute;
-      top: clamp(12px, 2.2vh, 18px);
-      right: clamp(12px, 2.8vw, 18px);
+      top: clamp(10px, calc(var(--ls-h, 100dvh) * 0.018), 18px);
+      right: clamp(10px, calc(var(--ls-h, 100dvh) * 0.018), 18px);
       z-index: 5;
-      width: 42px;
-      height: 42px;
+      width: clamp(34px, calc(var(--ls-h, 100dvh) * 0.044), 42px);
+      height: clamp(34px, calc(var(--ls-h, 100dvh) * 0.044), 42px);
       padding: 0;
       line-height: 0;
       border-radius: 50%;
@@ -152,8 +159,8 @@
     }
     .ls-music-btn svg {
       display: block;
-      width: 20px;
-      height: 20px;
+      width: 50%;
+      height: 50%;
       pointer-events: none;
     }
     .ls-music-btn:active {
@@ -163,6 +170,17 @@
       color: #8c969c;
     }
 
+    .ls-ornament-frame {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .ls-ornament-frame svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
     .ls-header {
       position: relative;
       z-index: 4;
@@ -177,19 +195,28 @@
     .ls-pill {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 12px;
+      gap: 6px;
+      padding: 4px 13px;
       border-radius: 999px;
-      background: linear-gradient(160deg, rgba(242, 252, 249, 0.94) 0%, rgba(220, 244, 240, 0.94) 100%);
-      border: 1.8px solid #84c2be;
+      background: linear-gradient(160deg, rgba(255, 253, 245, 0.96) 0%, rgba(226, 247, 243, 0.95) 100%);
+      border: 1.8px solid #e6cb88;
       color: #0e4c5c;
       font-weight: 800;
-      font-size: clamp(9.5px, 1.32vh, 11px);
+      font-size: clamp(9px, calc(var(--ls-h, 100dvh) * 0.013), 11.5px);
       letter-spacing: 0.5px;
-      box-shadow: 0 4px 12px rgba(9, 52, 70, 0.24);
+      box-shadow:
+        0 4px 12px rgba(9, 52, 70, 0.24),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+        0 0 0 1.5px rgba(255, 252, 240, 0.45);
+    }
+    .ls-pill::before,
+    .ls-pill::after {
+      content: '✦';
+      font-size: 0.85em;
+      color: #d49b38;
     }
     .ls-title {
-      font-size: clamp(30px, 4.9vh, 42px);
+      font-size: clamp(26px, calc(var(--ls-h, 100dvh) * 0.048), 42px);
       font-weight: 900;
       line-height: 1.0;
       letter-spacing: 1.8px;
@@ -202,47 +229,80 @@
       -webkit-text-stroke: 1.1px #0d5862;
     }
     .ls-subtitle {
-      display: inline-block;
-      padding: 4px 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 16px;
       border-radius: 999px;
-      background: linear-gradient(105deg, #de877e 0%, #e7a974 50%, #d98a82 100%);
-      border: 1.8px solid rgba(255, 250, 242, 0.92);
+      background: linear-gradient(105deg, #df857e 0%, #eca972 50%, #da8582 100%);
+      border: 1.8px solid rgba(255, 249, 232, 0.96);
       color: #ffffff;
       font-weight: 900;
-      font-size: clamp(10.5px, 1.55vh, 13px);
-      letter-spacing: 1.6px;
+      font-size: clamp(9.5px, calc(var(--ls-h, 100dvh) * 0.015), 13px);
+      letter-spacing: 1.4px;
       text-shadow: 0 1.5px 2px rgba(96, 38, 32, 0.42);
-      box-shadow: 0 5px 14px rgba(92, 46, 40, 0.28);
+      box-shadow:
+        0 5px 14px rgba(92, 46, 40, 0.28),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+        0 0 0 1.5px rgba(246, 211, 128, 0.45);
     }
 
     .ls-footer {
       position: relative;
       z-index: 4;
       width: 100%;
-      background-color: #e6f5f1;
+      overflow: hidden;
+      background-color: #f1fbf7;
       background-image:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='90' viewBox='0 0 140 90'%3E%3Cpath d='M0 32 Q35 16 70 32 T140 32' fill='none' stroke='%2356a89c' stroke-opacity='0.10' stroke-width='1.5'/%3E%3Cpath d='M0 64 Q35 48 70 64 T140 64' fill='none' stroke='%2356a89c' stroke-opacity='0.08' stroke-width='1.5'/%3E%3Ccircle cx='35' cy='46' r='11' fill='none' stroke='%2356a89c' stroke-opacity='0.07' stroke-width='1.1'/%3E%3Cpath d='M104 16 Q116 24 114 38 Q101 30 104 16 Z' fill='%234ea37e' fill-opacity='0.08'/%3E%3C/svg%3E"),
-        linear-gradient(155deg, rgba(234, 248, 244, 0.93) 0%, rgba(224, 242, 239, 0.94) 52%, rgba(240, 247, 236, 0.94) 100%);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 2px solid #88c2be;
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='90' viewBox='0 0 140 90'%3E%3Cpath d='M0 32 Q35 16 70 32 T140 32' fill='none' stroke='%2356a89c' stroke-opacity='0.11' stroke-width='1.5'/%3E%3Cpath d='M0 64 Q35 48 70 64 T140 64' fill='none' stroke='%2356a89c' stroke-opacity='0.09' stroke-width='1.5'/%3E%3Ccircle cx='35' cy='46' r='11' fill='none' stroke='%23e2b659' stroke-opacity='0.14' stroke-width='1.1'/%3E%3Cpath d='M104 16 Q116 24 114 38 Q101 30 104 16 Z' fill='%234ea37e' fill-opacity='0.09'/%3E%3C/svg%3E"),
+        linear-gradient(155deg, rgba(250, 252, 245, 0.96) 0%, rgba(232, 248, 244, 0.95) 52%, rgba(246, 250, 238, 0.96) 100%);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2.2px solid #dfbe78;
       border-radius: 24px;
-      padding: clamp(10px, 1.8vh, 15px) clamp(12px, 2.8vw, 18px);
+      padding: clamp(9px, calc(var(--ls-h, 100dvh) * 0.017), 16px) clamp(12px, 3.2%, 19px);
       box-shadow:
-        0 12px 28px rgba(6, 44, 62, 0.36),
-        inset 0 2px 0 rgba(255, 255, 255, 0.85),
+        0 14px 30px rgba(6, 44, 62, 0.36),
+        0 0 0 2px rgba(255, 252, 242, 0.65),
+        inset 0 2px 0 rgba(255, 255, 255, 0.92),
         inset 0 -3px 10px rgba(92, 168, 162, 0.14);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: clamp(6px, calc(var(--ls-h, 100dvh) * 0.0095), 10px);
+    }
+    .ls-footer::before {
+      content: '';
+      position: absolute;
+      inset: 5px;
+      border-radius: 19px;
+      border: 1.2px solid rgba(223, 190, 120, 0.52);
+      pointer-events: none;
+    }
+    .ls-footer::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 12%;
+      right: 12%;
+      height: 3px;
+      border-radius: 0 0 999px 999px;
+      background: linear-gradient(90deg, rgba(246, 158, 176, 0), #f7d494 20%, #7ee0dc 50%, #a8b6f7 80%, rgba(239, 159, 208, 0));
+      opacity: 0.78;
+      pointer-events: none;
+    }
+    .ls-status-row,
+    .ls-bar-track,
+    .ls-play-btn {
+      position: relative;
+      z-index: 1;
     }
     .ls-status-row {
       width: 100%;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: clamp(11px, 1.6vh, 13px);
+      font-size: clamp(10px, calc(var(--ls-h, 100dvh) * 0.0155), 13px);
       font-weight: 800;
       color: #103f52;
     }
@@ -253,31 +313,62 @@
     .ls-bar-track {
       position: relative;
       width: 100%;
-      height: 15px;
+      height: clamp(14px, calc(var(--ls-h, 100dvh) * 0.017), 18px);
       border-radius: 999px;
-      background: linear-gradient(180deg, #cde6e5 0%, #e1f2f0 100%);
-      border: 1.8px solid #96cbca;
+      background: linear-gradient(180deg, #ddece9 0%, #f5faf8 100%);
+      border: 1.8px solid #d6bc82;
       overflow: hidden;
-      box-shadow: inset 0 2px 4px rgba(8, 52, 68, 0.16);
+      box-shadow:
+        inset 0 2px 5px rgba(8, 52, 68, 0.14),
+        0 1px 0 rgba(255, 255, 255, 0.85);
     }
     .ls-bar-fill {
       position: relative;
       height: 100%;
       width: 0%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #1ca9bf 0%, #32ccb8 22%, #6be098 44%, #a6eb9c 50%, #6be098 56%, #32ccb8 78%, #1ca9bf 100%);
+      /* Ultra-gradual silky pastel rainbow prism gradient (zero harsh jumps between colors) */
+      background: linear-gradient(
+        90deg,
+        #f69eb0 0%,
+        #f8b698 10%,
+        #f7d494 20%,
+        #d5e898 30%,
+        #93e4b8 40%,
+        #7ee0dc 50%,
+        #87ccf5 60%,
+        #a8b6f7 70%,
+        #d4a8f2 80%,
+        #ef9fd0 90%,
+        #f69eb0 100%
+      );
       background-size: 200% 100%;
-      animation: lsSheenSlide 3.2s linear infinite;
+      animation: lsSheenSlide 4.6s linear infinite;
       transition: width 0.14s ease-out;
-      box-shadow: 0 0 12px rgba(50, 204, 184, 0.45);
+      box-shadow:
+        0 0 14px rgba(135, 204, 245, 0.45),
+        inset 0 -2px 4px rgba(18, 56, 72, 0.12);
+    }
+    .ls-bar-fill::before {
+      content: '';
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 72%);
+      pointer-events: none;
     }
     .ls-bar-fill::after {
       content: '';
       position: absolute;
       inset: 2px 6px auto 6px;
-      height: 4px;
+      height: 45%;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.56);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.10) 100%);
+      pointer-events: none;
     }
     @keyframes lsSheenSlide {
       0% { background-position: 0% 50%; }
@@ -287,65 +378,90 @@
       position: relative;
       overflow: hidden;
       width: 100%;
-      border: 2.2px solid #d7faf4;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      border: 2.4px solid #fff2cc;
       border-radius: 999px;
-      padding: clamp(10px, 1.7vh, 13px) 18px;
+      padding: clamp(9px, calc(var(--ls-h, 100dvh) * 0.0155), 14px) 18px;
       font-family: inherit;
-      font-size: clamp(15px, 2.25vh, 18px);
+      font-size: clamp(16px, calc(var(--ls-h, 100dvh) * 0.025), 21px);
       font-weight: 900;
-      letter-spacing: 1.1px;
+      letter-spacing: 2.8px;
       color: #ffffff;
       cursor: pointer;
-      background: linear-gradient(148deg, #64eba4 0%, #2ac68c 34%, #11947c 72%, #0b6f6e 100%);
-      text-shadow: 0 1.5px 3px rgba(6, 56, 48, 0.52);
+      background: linear-gradient(135deg, #f7c98e 0%, #52d6c4 28%, #1da6c8 62%, #2f7ac7 100%);
+      text-shadow:
+        0 1px 0 #092c49,
+        0 2.5px 0 #062138,
+        0 4px 10px rgba(4, 22, 38, 0.80),
+        0 0 10px rgba(4, 28, 46, 0.48);
       box-shadow:
-        0 5px 0 #095858,
-        0 12px 24px rgba(11, 111, 110, 0.42),
-        inset 0 2px 3px rgba(255, 255, 255, 0.42),
-        inset 0 -4px 8px rgba(6, 62, 60, 0.35);
+        0 5px 0 #134a78,
+        0 0 0 3px rgba(247, 206, 128, 0.56),
+        0 12px 26px rgba(12, 62, 102, 0.42),
+        inset 0 2px 3px rgba(255, 255, 255, 0.58),
+        inset 0 -4px 8px rgba(10, 46, 78, 0.34);
       opacity: 0;
       transform: scale(0.92);
       pointer-events: none;
       transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
+    .ls-play-btn .ls-play-icon {
+      width: clamp(16px, calc(var(--ls-h, 100dvh) * 0.022), 20px);
+      height: clamp(16px, calc(var(--ls-h, 100dvh) * 0.022), 20px);
+      flex: 0 0 auto;
+      filter: drop-shadow(0 2px 0 #062138) drop-shadow(0 3px 6px rgba(4, 22, 38, 0.65));
+    }
+    .ls-play-btn .ls-play-spark {
+      font-size: 0.72em;
+      color: #fff3b0;
+      text-shadow: 0 1px 4px rgba(6, 30, 52, 0.65);
+      letter-spacing: 0;
+    }
+    .ls-play-btn .ls-play-label {
+      line-height: 1;
+    }
     .ls-play-btn::before {
       content: '';
       position: absolute;
       top: 2px;
-      left: 6%;
-      width: 88%;
-      height: 52%;
+      left: 5%;
+      width: 90%;
+      height: 48%;
       border-radius: 999px 999px 50% 50%;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.05) 100%);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(255, 255, 255, 0.04) 100%);
       pointer-events: none;
     }
     .ls-play-btn.is-ready {
       opacity: 1;
       transform: scale(1);
       pointer-events: auto;
-      animation: lsBtnPulse 1.7s ease-in-out infinite;
+      animation: lsBtnPulse 2.6s ease-in-out infinite;
     }
     .ls-play-btn.is-ready::after {
       content: '';
       position: absolute;
       top: -20%;
       left: -45%;
-      width: 35%;
+      width: 34%;
       height: 140%;
-      background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0));
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 253, 224, 0.36), rgba(255, 255, 255, 0));
       transform: skewX(-22deg);
-      animation: lsBtnSweep 2.6s ease-in-out infinite;
+      animation: lsBtnSweep 3.4s ease-in-out infinite;
     }
     .ls-play-btn:active {
-      transform: translateY(3px) scale(0.98);
+      transform: translateY(3px) scale(0.985);
       box-shadow:
-        0 2px 0 #095858,
-        0 6px 12px rgba(11, 111, 110, 0.35),
-        inset 0 2px 4px rgba(6, 62, 60, 0.35);
+        0 2px 0 #134a78,
+        0 0 0 3px rgba(247, 206, 128, 0.44),
+        0 6px 12px rgba(12, 62, 102, 0.35),
+        inset 0 2px 4px rgba(10, 46, 78, 0.35);
     }
     @keyframes lsBtnPulse {
       0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.03); }
+      50% { transform: scale(1.012); }
     }
     @keyframes lsBtnSweep {
       0% { left: -45%; }
@@ -684,6 +800,22 @@
     </div>
     <canvas id="ls-fx-canvas" width="720" height="1280"></canvas>
     <div class="ls-scrim"></div>
+    <div class="ls-ornament-frame" aria-hidden="true">
+      <svg viewBox="0 0 720 1280" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="14" y="14" width="692" height="1252" rx="22" fill="none" stroke="rgba(255, 245, 210, 0.56)" stroke-width="2" />
+        <rect x="20" y="20" width="680" height="1240" rx="18" fill="none" stroke="rgba(255, 255, 255, 0.28)" stroke-width="1" stroke-dasharray="10 7" />
+        <!-- Refined champagne-gold corner filigree accents (zero clip-art) -->
+        <path d="M20 56 L20 26 Q20 20 26 20 L56 20" fill="none" stroke="rgba(254, 240, 180, 0.85)" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M664 1260 L694 1260 Q700 1260 700 1254 L700 1224" fill="none" stroke="rgba(254, 240, 180, 0.72)" stroke-width="2" stroke-linecap="round" />
+        <path d="M20 1224 L20 1254 Q20 1260 26 1260 L56 1260" fill="none" stroke="rgba(254, 240, 180, 0.72)" stroke-width="2" stroke-linecap="round" />
+        <polygon points="34,28 39,33 34,38 29,33" fill="rgba(254, 240, 165, 0.85)" />
+        <!-- Delicate distant starlight glints -->
+        <path d="M88 54 L90.5 60.5 L97 63 L90.5 65.5 L88 72 L85.5 65.5 L79 63 L85.5 60.5 Z" fill="#fef9c3" opacity="0.82" />
+        <path d="M138 92 L139.6 96.4 L144 98 L139.6 99.6 L138 104 L136.4 99.6 L132 98 L136.4 96.4 Z" fill="#e0f2fe" opacity="0.72" />
+        <path d="M582 68 L584.5 74.5 L591 77 L584.5 79.5 L582 86 L579.5 79.5 L573 77 L579.5 74.5 Z" fill="#e0f2fe" opacity="0.82" />
+        <path d="M542 106 L543.5 110 L547.5 111.5 L543.5 113 L542 117 L540.5 113 L536.5 111.5 L540.5 110 Z" fill="#fef08a" opacity="0.75" />
+      </svg>
+    </div>
 
     <button id="ls-music-btn" class="ls-music-btn" type="button" aria-label="Toggle Background Music"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="7.6" cy="17.55" r="2.9"/><circle cx="16.4" cy="15.95" r="2.9"/><path d="M8.5 17.55V6.05c0-.49.35-.91.83-.99l8.9-1.56a.92.92 0 0 1 1.07.91v11.54h-2V6.85l-6.8 1.2v9.5h-2z"/></g></svg></button>
 
@@ -701,7 +833,12 @@
       <div class="ls-bar-track">
         <div id="ls-bar-fill" class="ls-bar-fill"></div>
       </div>
-      <button id="ls-play-btn" class="ls-play-btn" type="button">▶ PLAY</button>
+      <button id="ls-play-btn" class="ls-play-btn" type="button">
+        <span class="ls-play-spark" aria-hidden="true">✦</span>
+        <svg class="ls-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.8 4.4c0-1.15 1.28-1.85 2.25-1.23l11.2 7.18c.9.58.9 1.9 0 2.48l-11.2 7.18c-.97.62-2.25-.08-2.25-1.23V4.4z"/></svg>
+        <span class="ls-play-label">PLAY</span>
+        <span class="ls-play-spark" aria-hidden="true">✦</span>
+      </button>
     </div>
   </div>
 
@@ -720,6 +857,35 @@
       const tipEl = document.getElementById('ls-tip');
       const playBtn = document.getElementById('ls-play-btn');
       if (!screen || !fill || !pctEl || !tipEl || !playBtn) return;
+
+      // Keep Cover Screen strictly within Safari iPad/iOS visualViewport (addresses 100vh toolbar clipping)
+      const fitCoverScreen = () => {
+        const vv = window.visualViewport;
+        const vw = Math.floor((vv && vv.width) || window.innerWidth || 720);
+        const vh = Math.floor((vv && vv.height) || window.innerHeight || 1280);
+        const vLeft = (vv && vv.offsetLeft) || 0;
+        const vTop = (vv && vv.offsetTop) || 0;
+        const pad = vh < 650 ? 6 : 12;
+        const scale = Math.min(Math.max(240, vw - pad * 2) / 720, Math.max(360, vh - pad * 2) / 1280);
+        const w = Math.floor(720 * scale);
+        const h = Math.floor(1280 * scale);
+        screen.style.width = `${w}px`;
+        screen.style.height = `${h}px`;
+        screen.style.left = `${Math.round(vLeft + vw / 2)}px`;
+        screen.style.top = `${Math.round(vTop + vh / 2)}px`;
+        screen.style.setProperty('--ls-h', `${h}px`);
+      };
+      fitCoverScreen();
+      window.addEventListener('resize', fitCoverScreen);
+      window.addEventListener('orientationchange', () => {
+        fitCoverScreen();
+        setTimeout(fitCoverScreen, 120);
+        setTimeout(fitCoverScreen, 320);
+      });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', fitCoverScreen);
+        window.visualViewport.addEventListener('scroll', fitCoverScreen);
+      }
 
       const coverAnim = initCoverAnimation({ canvas: fxCanvas, artLayer, container: screen });
 

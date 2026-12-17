@@ -801,14 +801,26 @@ function createStandalonePhaserShim() {
         canvas.height = cfg.height || 1280;
 
         const fitCanvas = () => {
+          const vv = window.visualViewport;
+          const vw = Math.floor((vv && vv.width) || window.innerWidth || 720);
+          const vh = Math.floor((vv && vv.height) || window.innerHeight || 1280);
+          const pad = vh < 650 ? 6 : 12;
           const scale = Math.min(
-            window.innerWidth / canvas.width,
-            window.innerHeight / canvas.height
+            Math.max(240, vw - pad * 2) / canvas.width,
+            Math.max(360, vh - pad * 2) / canvas.height
           );
           canvas.style.width = `${Math.floor(canvas.width * scale)}px`;
           canvas.style.height = `${Math.floor(canvas.height * scale)}px`;
         };
         window.addEventListener('resize', fitCanvas);
+        window.addEventListener('orientationchange', () => {
+          fitCanvas();
+          setTimeout(fitCanvas, 120);
+          setTimeout(fitCanvas, 320);
+        });
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', fitCanvas);
+        }
         fitCanvas();
 
         parent.innerHTML = '';
